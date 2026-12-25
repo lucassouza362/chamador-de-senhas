@@ -67,7 +67,7 @@ wav.write('RIFF', 0); wav.writeUInt32LE(12036, 4); wav.write('WAVEfmt ', 8); wav
 wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(8000, 28);
 wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34); wav.write('data', 36); wav.writeUInt32LE(12000, 40);
 
-const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
 const site = http.createServer(async (q, r) => {
   const u = new URL(q.url, URL_BASE);
   if (u.pathname === '/api/estado'){

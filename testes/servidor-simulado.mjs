@@ -6,6 +6,7 @@ import path from 'path';
 
 const RAIZ = path.resolve(import.meta.dirname, '..');
 const PORTA = 8099;
+const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
 
 // estado em memória, no mesmo formato que a API real devolve
 let pri = 0, comum = 20, hist = [], seq = 0, sites = [];
@@ -74,6 +75,10 @@ http.createServer((req, res) => {
   const arquivo = u.pathname === '/' ? '/index.html' : u.pathname;
   const destino = path.join(RAIZ, arquivo);
   if (!destino.startsWith(RAIZ)) { res.statusCode = 403; return res.end('fora da raiz'); }
-  try { res.end(fs.readFileSync(destino)); }
+  try {
+    const conteudo = fs.readFileSync(destino);
+    res.setHeader('Content-Type', TIPOS[path.extname(destino)] || 'application/octet-stream');
+    res.end(conteudo);
+  }
   catch { res.statusCode = 404; res.end('nao encontrado'); }
 }).listen(PORTA, () => console.log('servidor simulado em http://localhost:' + PORTA));

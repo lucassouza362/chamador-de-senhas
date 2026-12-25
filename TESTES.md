@@ -1,8 +1,7 @@
 # Como testar antes de publicar
 
-Não há CI. O projeto vai direto para produção no commit, e é usado por uma equipe em
-atendimento ao público — então rode isto antes de publicar qualquer mudança no
-`index.html` ou na API.
+Os testes abaixo rodam sozinhos em cada pull request (`.github/workflows/testes.yml`). Um commit
+direto na `main` vai para produção sem esperar por eles, então, nesse caso, rode antes à mão.
 
 ## Teste de fluxo (celular)
 
@@ -29,7 +28,7 @@ Mexeu em `api/estado.js`? Eles são obrigatórios: o servidor simulado não exec
 Saída esperada: todas as linhas começando com `✓`. Qualquer `✗` interrompe a publicação.
 
 O `servidor-simulado.mjs` substitui a Vercel e o Redis: guarda o estado em memória, serve
-o `index.html` e oferece um formulário falso em `/form-teste` para o modo atendimento.
+os arquivos do site e oferece um formulário falso em `/form-teste` para o modo atendimento.
 O endpoint de voz responde 503 de propósito — o frontend deve cair para a voz do
 navegador sem quebrar, e isso faz parte do que o teste cobre.
 
