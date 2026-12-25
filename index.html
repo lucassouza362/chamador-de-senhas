@@ -2,357 +2,282 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Chamador de Senhas</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <style>
+  @font-face{font-family:Overpass;src:url(fontes/overpass.woff2) format('woff2');font-weight:100 900;font-display:swap}
+  /* Cores: azul = senha comum, amarelo = prioridade. As demais são neutras.
+     --ambar, --verde e --vermelho são cores de TEXTO de aviso sobre fundo claro. */
   :root{
-    --bg:#0d1420; --panel:#16202f; --panel2:#1d2a3d; --borda:#2b3b52;
-    --texto:#e8eef7; --suave:#8fa3bd;
-    --azul:#2e7dd1; --azul2:#1f5fa8;
-    --ambar:#e8a020; --ambar2:#c07f0a;
-    --verde:#2fae6a; --vermelho:#d64545;
+    --bg:#e6edf7; --panel:#fff; --borda:#b9c8de; --campo:#7a8cab;
+    --texto:#0b1b3a; --suave:#46587a;
+    --azul:#0a3a94; --amarelo:#ffc72c;
+    --ambar:#855300; --verde:#17683a; --vermelho:#a3231b;
     font-size:16px;
   }
   *{box-sizing:border-box;margin:0;padding:0}
-  body{background:var(--bg);color:var(--texto);font-family:"Segoe UI",system-ui,Arial,sans-serif;min-height:100vh}
-  button{font-family:inherit;cursor:pointer;border:none;border-radius:10px}
+  body{background:var(--bg);color:var(--texto);font-family:Overpass,"Segoe UI",system-ui,Arial,sans-serif;line-height:1.35;min-height:100vh}
+  button,input,select{font-family:inherit;color:inherit}
+  button{cursor:pointer;border:none;border-radius:8px;background:#fff;font-size:1rem;font-weight:700;min-height:44px}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  :focus-visible{outline:3px solid var(--azul);outline-offset:2px}
+  input[type=text],input[type=number],input[type=url],input[type=password],select{
+    height:48px;border:1.5px solid var(--campo);border-radius:6px;background:#fff;padding:0 12px;font-size:1.05rem;min-width:0}
+  input[type=checkbox],input[type=radio]{width:22px;height:22px;flex-shrink:0;accent-color:var(--azul)}
+  h1{font-size:1.9rem;line-height:1.15;font-weight:900;letter-spacing:-.01em}
   .oculto{display:none !important}
+  .cheio{background:var(--azul);color:#fff;padding:0 20px;min-height:48px;font-size:1.05rem}
+  .vazado{background:none;border:2px solid var(--azul);color:var(--azul);min-height:56px;font-size:1.1rem;padding:0 16px}
+  .linkVoltar{background:none;color:var(--azul);padding:0;text-align:left}
+  .dica{color:var(--suave);font-size:.95rem;line-height:1.4}
+  .avisoOffline{background:#fff1cc;color:#5e3b00;padding:10px 16px;font-weight:700;font-size:.95rem}
+  .pri{background:var(--amarelo);color:var(--texto)}
+  .com{background:var(--azul);color:#fff}
 
-  /* ---------- Home ---------- */
-  #telaHome{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:24px}
-  #telaHome h1{font-size:1.7rem;font-weight:600;letter-spacing:.02em}
-  #telaHome p{color:var(--suave)}
-  .cartoes{display:flex;gap:18px;flex-wrap:wrap;justify-content:center}
-  .cartao{background:var(--panel);border:1px solid var(--borda);border-radius:14px;padding:28px 26px;width:230px;
-    color:var(--texto);text-align:left;display:flex;flex-direction:column;gap:8px;transition:border-color .15s, transform .15s}
-  .cartao:hover{border-color:var(--azul);transform:translateY(-2px)}
-  .cartao .ic{font-size:1.9rem}
-  .cartao b{font-size:1.05rem}
-  .cartao span{color:var(--suave);font-size:.85rem;line-height:1.35}
+  /* ---------- Início e escolha de guichê ---------- */
+  #telaHome,#telaGuiche{min-height:100vh;min-height:100dvh;max-width:460px;margin:0 auto;padding:24px 20px;
+    display:flex;flex-direction:column;gap:12px}
+  #telaHome h1{margin:24px 0 12px}
+  .cartao{padding:20px 24px;border-radius:10px;text-align:left;display:flex;flex-direction:column;gap:2px;font-weight:400;font-size:1rem}
+  .cartao b{font-size:1.4rem;font-weight:900}
+  .cartao span{color:var(--suave)}
+  .cartao.principal{flex:1;min-height:180px;max-height:480px;background:var(--azul);color:#fff;justify-content:flex-end}
+  .cartao.principal b{font-size:2.1rem;line-height:1.1}
+  .cartao.principal span{color:#fff;font-size:1.05rem}
+  #telaGuiche{padding-top:12px;gap:14px}
+  .gradeGuiches{flex:1;max-height:640px;display:grid;grid-template:repeat(5,minmax(56px,1fr)) 56px / repeat(4,1fr);gap:10px}
+  .gradeGuiches button{font-size:1.9rem;font-weight:900;min-height:56px;padding-top:4px}
+  #btnSemGuiche{grid-column:1/-1;font-size:1.1rem;font-weight:700}
 
-  /* ---------- Atendente ---------- */
-  #telaGuiche, #telaAtendente{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px}
-  #telaGuiche h2{font-weight:600}
-  .gradeGuiches{display:grid;grid-template-columns:repeat(5,74px);gap:12px}
-  @media (max-width:480px){
-    .gradeGuiches{grid-template-columns:repeat(4,64px);gap:10px}
-    .gradeGuiches button{height:56px;font-size:1.15rem}
-  }
-  .gradeGuiches button{height:64px;font-size:1.3rem;font-weight:700;background:var(--panel2);color:var(--texto);border:1px solid var(--borda)}
-  .gradeGuiches button:hover{border-color:var(--azul);background:#223350}
-  #btnSemGuiche{grid-column:span 5;font-size:1rem;letter-spacing:.03em}
-  @media (max-width:480px){ #btnSemGuiche{grid-column:span 4} }
-  .linkVoltar{background:none;color:var(--suave);text-decoration:underline;font-size:.9rem}
-
-  #telaAtendente{gap:16px}
-  #cabAtend{display:flex;align-items:center;gap:12px;color:var(--suave)}
-  #cabAtend b{color:var(--texto);font-size:1.2rem}
-  #ultimaAtend{background:var(--panel);border:1px solid var(--borda);border-radius:14px;padding:18px 40px;text-align:center;min-width:280px}
-  #ultimaAtend .rot{color:var(--suave);font-size:.8rem;text-transform:uppercase;letter-spacing:.1em}
-  #ultimaAtend .num{font-size:4.2rem;font-weight:800;line-height:1.1}
-  #ultimaAtend .tag{font-size:.85rem;font-weight:700;letter-spacing:.06em}
-  .tagPri{color:var(--ambar)} .tagCom{color:var(--azul)}
-  .botoesChamar{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
-  .btnGrande{padding:26px 34px;font-size:1.25rem;font-weight:700;color:#fff;min-width:230px;
-    display:flex;flex-direction:column;gap:6px;align-items:center}
-  .btnGrande small{font-weight:500;font-size:.8rem;opacity:.85}
-  #btnPrioridade{background:linear-gradient(180deg,var(--ambar),var(--ambar2))}
-  #btnComum{background:linear-gradient(180deg,var(--azul),var(--azul2))}
-  .btnGrande:disabled{opacity:.4;cursor:not-allowed}
-  #btnAbrirTrabalho{background:linear-gradient(180deg,var(--verde),#1f7d4a);color:#fff;
-    padding:15px 26px;font-size:1rem;font-weight:700;max-width:420px;width:100%}
-  #btnRepetir{background:var(--panel2);color:var(--texto);border:1px solid var(--borda);padding:12px 26px;font-size:1rem}
-  #avisoAtend{min-height:22px;color:var(--vermelho);font-weight:600}
-  .avisoOffline{background:#3a2410;border:1px solid var(--ambar);color:var(--ambar);
-    border-radius:10px;padding:10px 18px;font-weight:600;font-size:.9rem;text-align:center}
-
-  #caixaEspecifica{background:var(--panel);border:1px solid var(--borda);border-radius:14px;
-    padding:16px 22px;display:flex;flex-direction:column;gap:10px;min-width:300px;max-width:380px}
-  #caixaEspecifica h3{font-size:.8rem;color:var(--suave);text-transform:uppercase;letter-spacing:.1em;text-align:center;font-weight:600}
-  .linhaEspec{display:flex;gap:10px;justify-content:center}
-  .linhaEspec input{width:100px;background:var(--panel2);border:1px solid var(--borda);border-radius:8px;
-    color:var(--texto);padding:10px;font-size:1.3rem;font-weight:700;text-align:center}
-  .linhaEspec button{background:var(--panel2);color:var(--texto);border:1px solid var(--borda);padding:10px 22px;font-size:1rem;font-weight:600}
-  .linhaEspec button:hover{border-color:var(--azul)}
-  .dica{color:var(--suave);font-size:.75rem;text-align:center;line-height:1.35}
-
-  #andamento{display:flex;gap:22px;background:var(--panel);border:1px solid var(--borda);
-    border-radius:12px;padding:12px 22px;font-size:.85rem;color:var(--suave)}
-  #andamento b{color:var(--texto);font-size:1.05rem}
-  #andamento div{text-align:center}
-
-  #caixaIntervalo{background:var(--panel);border:1px solid var(--borda);border-radius:14px;
-    padding:18px 22px;display:flex;flex-direction:column;gap:12px;min-width:300px;max-width:380px}
-  #caixaIntervalo h3{font-size:.8rem;color:var(--suave);text-transform:uppercase;letter-spacing:.1em;text-align:center;font-weight:600}
-  .linhaIntervalo{display:flex;gap:14px;justify-content:center}
-  .linhaIntervalo label{color:var(--suave);display:flex;align-items:center;gap:8px}
-  .linhaIntervalo input{width:80px;background:var(--panel2);border:1px solid var(--borda);border-radius:8px;
-    color:var(--texto);padding:10px;font-size:1.2rem;font-weight:700;text-align:center}
-  #intMsg{background:var(--panel2);border:1px solid var(--borda);border-radius:8px;
-    color:var(--texto);padding:10px 12px;font-size:.9rem;width:100%}
-  #btnIntervalo{background:linear-gradient(180deg,var(--verde),#1f7d4a);color:#fff;padding:14px;font-size:1rem;font-weight:700}
-
-  /* ---------- Modo atendimento (formulário + chamada) ---------- */
-  /* altura dinâmica: no celular o teclado não empurra a barra para fora */
-  #telaTrabalho{position:fixed;inset:0;display:none;flex-direction:column;background:var(--bg)}
-  #telaTrabalho:not(.oculto){display:flex}
+  /* ---------- Atender: site + chamada na mesma tela ---------- */
+  /* a barra é um item flex, não position:fixed: o teclado do celular não a empurra para fora */
+  #telaTrabalho{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg)}
+  #topoTrabalho{flex-shrink:0;min-height:52px;background:var(--texto);color:#fff;padding:0 16px;
+    display:flex;align-items:center;justify-content:space-between;gap:12px}
+  #nomeSite{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #rotGuiche{white-space:nowrap}
   #areaForm{flex:1;min-height:0;position:relative;background:#fff}
   #frameForm{width:100%;height:100%;border:0;display:block;background:#fff}
-  #escolhaSite{position:absolute;inset:0;background:var(--bg);overflow-y:auto;padding:28px 22px}
-  #escolhaSite > div{min-height:100%;max-width:400px;margin:0 auto;display:flex;flex-direction:column;
-    justify-content:center;gap:14px;text-align:center}
-  #escolhaSite h2{font-size:1.15rem;font-weight:600}
-  #listaSites{display:flex;flex-direction:column;gap:12px}
-  #listaSites button{background:var(--panel2);border:1px solid var(--borda);color:var(--texto);
-    padding:16px 18px;min-height:56px;font-size:1.05rem;font-weight:700;text-align:left;overflow-wrap:anywhere}
-  #listaSites button.atual{border-color:var(--verde)}
-  #listaSites button.atual::after{content:'aberto agora';display:block;color:var(--verde);font-size:.75rem;font-weight:600;margin-top:3px}
-  #avisoFrame{position:absolute;bottom:10px;left:10px;opacity:.92;
-    background:#3a2410;border:1px solid var(--ambar);color:var(--ambar);
-    border-radius:8px;padding:6px 11px;font-size:.72rem;font-weight:600;max-width:60%}
+  #escolhaSite,#soChamar{position:absolute;inset:0;overflow-y:auto}
+  #escolhaSite{background:var(--bg);padding:20px}
+  #escolhaSite > div{min-height:100%;max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+  #listaSites{display:flex;flex-direction:column;gap:10px}
+  #listaSites button{padding:14px 20px;min-height:76px;border-radius:10px;font-size:1.3rem;text-align:left;overflow-wrap:anywhere}
+  #listaSites button.atual{box-shadow:inset 0 0 0 3px var(--azul)}
+  #listaSites button.atual::after{content:'aberto agora';display:block;color:var(--azul);font-size:.9rem}
+  #btnSoChamar{margin-top:auto}
+  #soChamar{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;padding:20px}
+  #soChamar.vazia{background:var(--bg);color:var(--texto)}
+  #rotSo{font-size:1.5rem;font-weight:700}
+  #senhaSo{font-size:min(13rem,38vw);font-weight:900;line-height:1;letter-spacing:-.03em}
+  #senhaSo.longa{font-size:min(10rem,29vw)}
+  #dicaSo{max-width:32ch;font-size:1.05rem}
+  #avisoFrame{position:absolute;bottom:10px;left:10px;background:#fff1cc;color:#5e3b00;padding:0 14px;font-size:.95rem}
 
-  #barraChamada{flex-shrink:0;background:var(--panel);border-top:2px solid var(--borda);
-    display:flex;align-items:center;gap:10px;padding:10px 12px;
-    padding-bottom:calc(10px + env(safe-area-inset-bottom))}
-  #barraChamada.oculto{display:none}
-  #infoChamada{display:flex;flex-direction:column;line-height:1.1;min-width:54px;align-items:center}
-  .rotBarra{font-size:.58rem;color:var(--suave);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
-  #senhaBarra{font-size:1.75rem;font-weight:800}
-  #senhaBarra.pri{color:var(--ambar)} #senhaBarra.com{color:var(--azul)}
-  #botoesBarra{flex:1;display:flex;gap:8px}
-  .btnBarra{flex:1;padding:15px 10px;font-size:1rem;font-weight:700;color:#fff;
-    border-radius:12px;min-height:52px}
-  .btnBarra.pri{background:linear-gradient(180deg,var(--ambar),var(--ambar2));color:#1a1a1a;flex:0 0 38%}
-  .btnBarra.com{background:linear-gradient(180deg,var(--azul),var(--azul2))}
-  .btnBarra:disabled{opacity:.4}
-  /* em duas colunas: quatro ícones em linha não cabem em celular estreito */
-  #iconesBarra{flex-shrink:0;display:grid;grid-template-columns:44px 44px;gap:5px}
-  #iconesBarra .iconeBarra{width:44px;height:34px;padding:0}
-  .iconeBarra{background:var(--panel2);border:1px solid var(--borda);color:var(--suave);
-    width:38px;height:38px;font-size:1rem;flex-shrink:0}
-  #bolhaChamada{position:fixed;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:30;
-    width:76px;height:76px;border-radius:50%;color:#fff;font-weight:800;font-size:1rem;
-    background:linear-gradient(180deg,var(--azul),var(--azul2));
-    box-shadow:0 6px 20px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
-  #bolhaChamada.oculto{display:none}
-  @media (max-width:420px){
-    .btnBarra{font-size:.92rem;padding:14px 6px}
-    .iconeBarra{width:34px;height:34px}
+  #barraChamada{flex-shrink:0;border-top:2px solid var(--borda);display:flex;flex-direction:column;gap:12px;
+    padding:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+  #barraChamada > *{width:100%;max-width:640px;margin:0 auto}
+  #avisoAtend{font-weight:700}
+  #avisoAtend:empty{margin-top:-12px}
+  #linhaSenha{display:flex;align-items:center;gap:10px}
+  #senhaBarra{min-width:76px;height:52px;padding:4px 10px 0;border-radius:6px;font-size:2.1rem;font-weight:900;line-height:1;
+    display:flex;align-items:center;justify-content:center}
+  #senhaBarra.vazia{background:var(--borda)}
+  #rotBarra{flex:1;font-size:.95rem;font-weight:600;line-height:1.25}
+  #linhaSenha button{padding:0 13px;min-height:48px;font-size:.95rem}
+  #botoesBarra{display:flex;gap:10px}
+  .btnBarra{flex:1;min-height:72px;padding:0 6px;line-height:1.2;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .btnBarra span{font-size:1.25rem;font-weight:900}
+  .btnBarra small{font-size:.9rem;font-weight:600}
+  #bolhaChamada{position:fixed;right:14px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:30;min-width:80px;height:64px;
+    padding:6px 12px 0;font-size:2.4rem;font-weight:900;line-height:1;box-shadow:0 0 0 3px #fff,0 0 0 4px var(--campo)}
+  /* teclado aberto ou celular deitado: sobra pouca altura, o site tem prioridade */
+  @media (max-height:560px){
+    #topoTrabalho{display:none}
+    #barraChamada{gap:8px;padding:8px 12px}
+    #avisoAtend:empty{margin-top:-8px}
+    #rotBarra{display:none}
+    #barraChamada > #corpoBarra{flex-direction:row}
+    #linhaSenha{flex:0 0 auto;gap:6px}
+    #linhaSenha #btnRepetir{display:none}
+    #senhaBarra{min-width:60px;height:48px;font-size:1.7rem}
+    .btnBarra{min-height:48px}
+    .btnBarra small{display:none}
+    .btnBarra span{font-size:1.05rem}
   }
+  #corpoBarra{display:flex;flex-direction:column;gap:12px}
+  #botoesBarra{flex:1}
+
+  /* ---------- Mais opções ---------- */
+  #folhaMais{border:0;color:var(--texto);background:var(--bg);width:100%;max-width:560px;max-height:100%;
+    margin:auto auto 0;border-radius:16px 16px 0 0;padding:12px 20px calc(20px + env(safe-area-inset-bottom));overflow-y:auto}
+  #folhaMais::backdrop{background:rgba(11,27,58,.62)}
+  #folhaMais h2{font-size:1.4rem;font-weight:900}
+  #folhaMais section{border-top:1.5px solid var(--borda);padding:16px 0;display:flex;flex-direction:column;gap:10px}
+  #folhaMais h3{font-size:1.05rem;font-weight:700}
+  #cabFolha{display:flex;align-items:center;justify-content:space-between;padding-bottom:4px}
+  #avisoFolha{font-weight:700}
+  #avisoFolha:not(:empty){padding-bottom:12px}
+  .linhaFolha{display:flex;gap:10px;align-items:center}
+  .linhaFolha input{width:112px;font-weight:700}
+  .linhaFolha .cheio{flex:1;padding:0 8px}
+  .check{display:flex;align-items:center;gap:10px;min-height:44px}
+  .gradeFolha{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .gradeFolha button{min-height:52px;padding:0 8px}
 
   /* ---------- Painel (projetor) ---------- */
-  #telaPainel{position:fixed;inset:0;background:#000;overflow:hidden}
-  #areaSlides{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
-  #telaPainel.comFaixa #areaSlides{bottom:76px}  /* espaço reservado: a faixa nunca cobre o slide */
+  /* --u é 1% da largura de uma tela 16:9; em tela mais larga, a altura manda.
+     Assim os números crescem com o projetor sem nunca sair da tela. */
+  #telaPainel{--u:min(1vw,1.7778vh);position:fixed;inset:0;background:var(--bg);overflow:hidden;
+    display:grid;grid-template:1fr / 1fr;line-height:1.1}
+  #areaSlides{min-width:0;min-height:0;overflow:hidden;background:#fff;display:flex;align-items:center;justify-content:center}
   #areaSlides img{max-width:100%;max-height:100%;object-fit:contain}
-  #marcaOcioso{color:#22344f;font-size:2rem;font-weight:600;letter-spacing:.05em;text-align:center}
+  #marcaOcioso{width:100%;height:100%;display:flex;align-items:center;justify-content:center;text-align:center;
+    gap:calc(var(--u)*9);font-size:calc(var(--u)*3.4);font-weight:700}
+  #marcaOcioso.pri,#marcaOcioso.com{padding-top:calc(var(--u)*4)}
+  #marcaOcioso.inicio{font-size:calc(var(--u)*4);line-height:1.3;padding:0 calc(var(--u)*10)}
+  #marcaOcioso b{display:block;font-size:calc(var(--u)*24);font-weight:900;line-height:1;letter-spacing:-.03em}
+  #marcaOcioso b.longa{font-size:calc(var(--u)*17)}
+  #faixaHist,#rodapePainel{display:none}
+  #telaPainel.comFaixa{grid-template:1fr calc(var(--u)*14) / 1fr calc(var(--u)*25)}
+  #telaPainel.comFaixa #rodapePainel{grid-area:2/1;display:flex;align-items:center;gap:calc(var(--u)*3);
+    padding:0 calc(var(--u)*3.3);font-size:calc(var(--u)*2.4);line-height:1.3;font-weight:600;position:relative}
+  #rodapePainel p{flex:1}
+  #legenda{display:flex;flex-direction:column;gap:calc(var(--u)*.9);font-size:calc(var(--u)*1.9)}
+  #legenda span{display:flex;align-items:center;gap:calc(var(--u)*1)}
+  #legenda i{width:calc(var(--u)*3.3);height:calc(var(--u)*2.3)}
+  #offPainel{position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:calc(var(--u)*1.5);padding:calc(var(--u)*.4)}
+  #telaPainel.comFaixa #faixaHist{grid-area:1/2/3/3;display:flex;flex-direction:column;background:#fff;min-height:0}
+  #cabHist{display:flex;font-size:calc(var(--u)*2);font-weight:700;text-align:center;padding:calc(var(--u)*1.7) 0 calc(var(--u)*1.2)}
+  #cabHist span:first-child{width:60%} #cabHist span:last-child{width:40%}
+  #faixaItens{flex:1;min-height:0;display:grid;grid-template-rows:repeat(5,1fr)}
+  .itemHist{display:flex;border-top:2px solid var(--borda);min-height:0;font-weight:900;line-height:1;letter-spacing:-.03em}
+  .itemHist span{display:flex;align-items:center;justify-content:center;padding-top:calc(var(--u)*.8)}
+  .itemHist .n{width:60%;font-size:calc(var(--u)*7.3)}
+  .itemHist .n.longa{font-size:calc(var(--u)*5.4)}
+  .itemHist .g{width:40%;font-size:calc(var(--u)*5.7)}
+  .itemHist .n.larga{width:100%}
+  .itemHist .n.intervalo{font-size:calc(var(--u)*4.2);letter-spacing:0}
 
-  #faixaHist{position:absolute;left:0;right:0;bottom:0;height:76px;background:rgba(10,16,26,.96);
-    border-top:1px solid var(--borda);display:none;align-items:center;gap:20px;padding:0 22px;z-index:5}
-  #telaPainel.comFaixa #faixaHist{display:flex}
-  #faixaHist h3{color:var(--suave);font-size:.7rem;text-transform:uppercase;letter-spacing:.14em;white-space:nowrap}
-  #faixaItens{display:flex;gap:14px;align-items:center;flex:1;overflow:hidden}
-  .itemHist{background:var(--panel);border:1px solid var(--borda);border-radius:10px;
-    padding:6px 16px;display:flex;align-items:baseline;gap:10px;white-space:nowrap}
-  .itemHist .n{font-size:1.9rem;font-weight:800;line-height:1}
-  .itemHist .g{color:var(--suave);font-size:.85rem}
-  .itemHist.pri .n{color:var(--ambar)}
-  .itemHist.int .n{color:var(--verde)}
+  /* tamanho do número vem do JavaScript em --n, conforme a quantidade de algarismos */
+  #overlayChamada{--n:34.4;position:absolute;inset:0;z-index:8;display:grid;grid-template:1fr / 1fr;text-align:center;background:#fff}
+  #overlayChamada.comGuiche{grid-template-columns:2fr 1fr}
+  #overlayChamada.comMsg{grid-template-rows:1fr auto}
+  #ovSenha,#ovGuiche{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding-top:calc(var(--u)*8)}   /* a fonte assenta alta na linha: isto centraliza a olho */
+  #overlayChamada .rot{font-size:calc(var(--u)*4.8);font-weight:700}
+  #ovNum,#ovGui{font-weight:900;line-height:1;letter-spacing:-.03em;white-space:nowrap}
+  #ovNum{font-size:calc(var(--u)*var(--n));margin-top:calc(var(--u)*.5);animation:pulsa .6s ease-in-out 4 alternate}
+  #ovNum small{font-size:calc(var(--u)*7.8);letter-spacing:0;margin:0 calc(var(--u)*2.5)}
+  /* mesma linha de base do número grande, e mesma altura total, para alinhar os dois lados */
+  #ovGui{font-size:calc(var(--u)*24);margin-top:calc(var(--u)*(.5 + (var(--n) - 24)*.725));
+    margin-bottom:calc(var(--u)*(var(--n) - 24)*.275)}
+  #ovMsg{background:#fff;color:var(--texto);min-height:calc(var(--u)*13);padding:calc(var(--u)*2.5) calc(var(--u)*5);
+    display:flex;align-items:center;justify-content:center;font-size:calc(var(--u)*4.8);font-weight:700;overflow-wrap:anywhere}
+  #ovMsg.longa{font-size:calc(var(--u)*3)}
+  @keyframes pulsa{to{transform:scale(1.04)}}
+  @media (prefers-reduced-motion:reduce){#ovNum{animation:none}}
 
-  #overlayChamada{position:absolute;inset:0;background:rgba(5,10,18,.96);z-index:8;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
-  #overlayChamada .rot{font-size:2.2vw;color:var(--suave);text-transform:uppercase;letter-spacing:.25em}
-  #overlayChamada .tag{font-size:3vw;font-weight:800;letter-spacing:.1em}
-  #overlayChamada .num{font-size:22vw;font-weight:900;line-height:1;animation:pulsa 1s ease-in-out infinite alternate}
-  #overlayChamada .gui{font-size:5vw;font-weight:700;color:var(--texto);margin-top:1vw}
-  @keyframes pulsa{from{transform:scale(1)}to{transform:scale(1.05)}}
+  #avisoVozPainel{position:absolute;top:10px;left:14px;z-index:9;cursor:pointer;background:#fff1cc;color:#5e3b00;
+    border-radius:6px;padding:8px 12px;font-size:.95rem;font-weight:700}
+  #barraPainel{position:absolute;top:0;left:0;right:0;z-index:10;background:var(--texto);
+    display:flex;gap:10px;align-items:center;padding:10px 14px;flex-wrap:wrap;
+    transform:translateY(-110%);visibility:hidden;transition:transform .25s,visibility .25s}
+  #barraPainel.visivel,#barraPainel:focus-within{transform:translateY(0);visibility:visible}
+  #barraPainel button{padding:0 16px}
+  #barraPainel .sep{flex:1}
 
-  #avisoVozPainel{position:absolute;top:10px;left:14px;z-index:9;cursor:pointer;
-    background:#3a2410;border:1px solid var(--ambar);color:var(--ambar);
-    border-radius:8px;padding:6px 12px;font-size:.8rem;font-weight:600}
-  #barraPainel{position:absolute;top:0;left:0;right:0;z-index:10;background:rgba(13,20,32,.95);
-    border-bottom:1px solid var(--borda);display:flex;gap:10px;align-items:center;padding:10px 14px;flex-wrap:wrap;
-    transform:translateY(-110%);transition:transform .25s}
-  #barraPainel.visivel{transform:translateY(0)}
-  #barraPainel button,#barraPainel select,#barraPainel input,#barraPainel label{font-size:.85rem}
-  #barraPainel button{background:var(--panel2);color:var(--texto);border:1px solid var(--borda);padding:8px 12px;border-radius:8px}
-  #barraPainel select{background:var(--panel2);color:var(--texto);border:1px solid var(--borda);padding:7px;border-radius:8px}
-  #barraPainel .sep{width:1px;height:24px;background:var(--borda)}
-  #barraPainel label{color:var(--suave);display:flex;align-items:center;gap:6px}
-
-  /* ---------- Configurações ---------- */
-  #telaConfig{min-height:100vh;display:flex;flex-direction:column;align-items:center;
-    justify-content:center;gap:16px;padding:32px 24px}
-  .cabConfig{text-align:center;max-width:420px}
-  .cabConfig h2{font-weight:600;font-size:1.3rem;margin-bottom:6px}
-  .blocoCfg{background:var(--panel);border:1px solid var(--borda);border-radius:14px;
-    padding:20px 24px;display:flex;flex-direction:column;gap:12px;width:100%;max-width:460px}
-  .blocoCfg h3{font-size:.95rem;font-weight:600}
+  /* ---------- Preparar a missão e ajustes do projetor ---------- */
+  #telaConfig,#telaAdmin{max-width:1040px;margin:0 auto;padding:24px 20px 56px}
+  #telaConfig h1,#telaAdmin h1{font-size:clamp(1.9rem,5vw,2.75rem);margin:4px 0 12px}
+  .secao{display:grid;grid-template-columns:minmax(0,1fr);gap:16px 56px;padding:32px 0;border-top:2px solid var(--borda)}
+  .secao > header h2{font-size:1.5rem;font-weight:900;line-height:1.2}
+  .secao > header p{margin-top:6px;max-width:40ch}
+  .corpo{display:flex;flex-direction:column;gap:14px;min-width:0}
+  @media (min-width:800px){.secao{grid-template-columns:260px minmax(0,1fr)}}
+  #caixaPin{margin:20px 0 28px;display:flex;flex-direction:column;gap:6px;max-width:260px;font-weight:700}
+  .corpo > button{align-self:flex-start;padding:0 16px;min-height:48px}
   .linhaCfg{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-  .linhaCfg select{background:var(--panel2);color:var(--texto);border:1px solid var(--borda);
-    border-radius:8px;padding:10px;font-size:.95rem;max-width:260px}
-  .linhaCfg button{background:var(--panel2);color:var(--texto);border:1px solid var(--borda);
-    padding:10px 16px;font-size:.9rem}
-  .linhaCfg button:hover{border-color:var(--azul)}
-  .linhaCfg label{color:var(--suave);display:flex;align-items:center;gap:8px}
-  .linhaCfg .check{color:var(--texto)}
-  .linhaCfg input[type=file]{color:var(--suave);font-size:.85rem;max-width:100%}
-  .linhaCfg input[type=range]{flex:1;min-width:140px;accent-color:var(--azul)}
-  .valZoom{font-weight:700;min-width:56px;text-align:center;
-    background:var(--panel2);border:1px solid var(--borda);border-radius:8px;padding:8px 6px;font-size:.9rem}
-  #previaZoom{width:100%;aspect-ratio:16/9;background:#000;border:1px solid var(--borda);
-    border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+  .linhaCfg button{padding:0 16px;min-height:48px}
+  .linhaCfg button.cheio{padding:0 20px}
+  .linhaCfg select{max-width:100%}
+  .linhaCfg label{display:flex;align-items:center;gap:10px}
+  .linhaCfg input[type=file]{max-width:100%;min-height:44px;padding-top:8px}
+  .linhaCfg input[type=range]{flex:1;min-width:140px;height:44px;accent-color:var(--azul)}
+  .linhaCfg .linkVoltar{padding:0}
+  .valZoom{font-weight:700;min-width:64px;text-align:right}
+  #previaZoom{width:100%;max-width:560px;aspect-ratio:16/9;background:#fff;border-radius:8px;overflow:hidden;
+    display:flex;align-items:center;justify-content:center}
   #previaZoom img{max-width:100%;max-height:100%;object-fit:contain;transition:transform .12s}
-  .btnVoltarPainel{background:linear-gradient(180deg,var(--azul),var(--azul2)) !important;
-    color:#fff !important;border:none !important;font-weight:700;padding:12px 24px !important}
-
-  /* ---------- Admin ---------- */
-  #telaAdmin{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px}
-  .caixaAdmin{background:var(--panel);border:1px solid var(--borda);border-radius:14px;padding:26px;min-width:320px;
-    display:flex;flex-direction:column;gap:16px}
-  .caixaAdmin h2{font-weight:600;font-size:1.15rem}
-  .linhaStat{display:flex;justify-content:space-between;color:var(--suave)}
-  .linhaStat b{color:var(--texto)}
-  #caixaSites{width:100%;max-width:460px}
-  #editorSites{display:flex;flex-direction:column;gap:14px}
-  .siteCfg{background:var(--panel2);border:1px solid var(--borda);border-radius:10px;padding:12px;
-    display:flex;flex-direction:column;gap:8px}
-  .siteCfg input{background:var(--bg);border:1px solid var(--borda);border-radius:8px;color:var(--texto);
-    padding:11px;font-size:1rem;width:100%}
-  .siteCfg div{display:flex;gap:8px}
-  .siteCfg div button, #btnNovoSite{background:var(--panel);color:var(--texto);border:1px solid var(--borda);
-    padding:10px 16px;font-size:.9rem;font-weight:600;flex:1}
-  #btnSalvarSites{background:linear-gradient(180deg,var(--verde),#1f7d4a);color:#fff;padding:14px;font-size:1rem;font-weight:700}
-  #msgSites{min-height:20px;font-size:.9rem;text-align:center}
+  #editorSites{display:flex;flex-direction:column;gap:12px}
+  .siteCfg{background:#fff;border-radius:8px;padding:14px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+  @media (min-width:640px){.siteCfg{grid-template-columns:minmax(0,2fr) minmax(0,3fr) auto;align-items:center}}
+  .siteCfg div{display:flex;gap:16px}
+  .siteCfg div button{background:none;color:var(--azul)}
+  .siteCfg div button:last-child{color:var(--vermelho)}
+  #msgSites,#msgFaixas,#msgAdmin{min-height:22px;font-weight:700}
   #testeSite{display:flex;flex-direction:column;gap:8px}
-  #testeSite iframe{width:100%;height:360px;border:1px solid var(--borda);border-radius:10px;background:#fff}
-  #btnReset{background:var(--vermelho);color:#fff;padding:14px;font-size:1rem;font-weight:700}
-  #btnCsv{background:linear-gradient(180deg,var(--azul),var(--azul2));color:#fff;padding:14px;font-size:1rem;font-weight:700}
-  #btnSalvarFaixas{background:linear-gradient(180deg,var(--verde),#1f7d4a);color:#fff;padding:14px;font-size:1rem;font-weight:700}
-  .cfgSenha{color:var(--texto);display:flex;align-items:center;gap:10px;font-weight:600}
-  .linhaCfgSenha label{color:var(--suave);display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%}
-  .linhaCfgSenha input{width:100px;background:var(--panel2);border:1px solid var(--borda);border-radius:8px;
-    color:var(--texto);padding:10px;font-size:1.1rem;font-weight:700;text-align:center}
-  #resumoFaixas{background:var(--panel2);border-radius:8px;padding:12px;text-align:center;line-height:1.5}
-  #msgFaixas{min-height:20px;font-size:.9rem;text-align:center}
-  #resumoRel{line-height:1.6;text-align:left}
-  #pinCampo{background:var(--panel2);border:1px solid var(--borda);border-radius:8px;color:var(--texto);
-    padding:11px;font-size:1rem;width:100%;text-align:center;letter-spacing:.3em}
-  #msgAdmin{min-height:20px;font-size:.9rem;text-align:center}
+  #testeSite iframe{width:100%;height:420px;border:1.5px solid var(--campo);border-radius:8px;background:#fff}
+  #resumoFaixas{display:flex;min-height:72px;border-radius:8px;overflow:hidden;font-size:1.3rem;font-weight:900;text-align:center}
+  #resumoFaixas span{display:flex;align-items:center;justify-content:center;padding:4px 14px 0;white-space:nowrap}
+  #resumoFaixas .com{flex:1}
+  #resumoFaixas .erro{color:var(--vermelho);font-size:1rem;white-space:normal;text-align:left;padding:0}
+  .camposFaixa{display:flex;flex-wrap:wrap;gap:16px}
+  .camposFaixa label{flex:1 1 180px;display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:.95rem}
+  .linhaStat{display:flex;justify-content:space-between;gap:16px;border-bottom:1.5px solid var(--borda);padding-bottom:8px}
+  .perigo{color:var(--vermelho)}
 </style>
 </head>
 <body>
 
-<!-- ===================== HOME ===================== -->
+<!-- ===================== INÍCIO ===================== -->
 <div id="telaHome">
-  <div style="text-align:center">
-    <h1>Chamador de Senhas</h1>
-    <p>Senhas físicas de 1 a 150 &nbsp;·&nbsp; 1 a 20 prioridade &nbsp;·&nbsp; 21 a 150 comum</p>
-  </div>
-  <div class="cartoes">
-    <button class="cartao" onclick="irPara('guiche')">
-      <span class="ic">🧑‍💼</span><b>Atendente</b>
-      <span>Chamar a próxima senha prioritária ou comum a partir do guichê</span>
-    </button>
-    <button class="cartao" onclick="irPara('trabalho')">
-      <span class="ic">📱</span><b>Modo atendimento</b>
-      <span>O site do atendimento e o botão de chamar na mesma tela — para celular</span>
-    </button>
-    <button class="cartao" onclick="irPara('painel')">
-      <span class="ic">📺</span><b>Painel</b>
-      <span>Tela do projetor com voz, som de aviso e slides</span>
-    </button>
-    <button class="cartao" onclick="irPara('admin')">
-      <span class="ic">⚙️</span><b>Administração</b>
-      <span>Reiniciar o ciclo de senhas e baixar o relatório</span>
-    </button>
-  </div>
-  <button class="linkVoltar" onclick="irPara('config')">⚙️ Configurações deste computador (som, voz e slides)</button>
+  <h1>O que este aparelho vai fazer?</h1>
+  <button class="cartao principal" onclick="comecarAtendimento()">
+    <b>Atender</b>
+    <span>Escolher o guichê e chamar senhas</span>
+  </button>
+  <button class="cartao" onclick="irPara('painel')">
+    <b>Projetar</b>
+    <span>Mostrar e anunciar as senhas na sala</span>
+  </button>
+  <button class="cartao" onclick="irPara('admin')">
+    <b>Preparar a missão</b>
+    <span>Sites, faixas de senha e relatório</span>
+  </button>
 </div>
 
 <!-- ===================== ESCOLHA DE GUICHÊ ===================== -->
 <div id="telaGuiche" class="oculto">
-  <h2>Qual é o seu guichê?</h2>
+  <button class="linkVoltar" onclick="voltarDoGuiche()">Voltar</button>
+  <h1>Qual é o seu guichê?</h1>
   <div class="gradeGuiches" id="gradeGuiches"></div>
-  <button class="linkVoltar" onclick="irPara('home')">Voltar</button>
 </div>
 
-<!-- ===================== ATENDENTE ===================== -->
-<div id="telaAtendente" class="oculto">
-  <div id="cabAtend"><span id="rotuloGuiche">Guichê</span> <b id="rotGuiche">1</b>
-    <button class="linkVoltar" onclick="irPara('guiche')">trocar</button>
-  </div>
-  <div class="avisoOffline oculto">⚠️ Sem conexão — as chamadas não estão sendo registradas</div>
-
-  <div id="ultimaAtend">
-    <div class="rot">Última senha chamada por você</div>
-    <div class="num" id="numAtend">—</div>
-    <div class="tag" id="tagAtend">&nbsp;</div>
-  </div>
-
-  <div id="andamento">
-    <div>Prioridade<br><b id="andPri">—</b></div>
-    <div>Comum<br><b id="andCom">—</b></div>
-    <div>Chamadas hoje<br><b id="andTotal">—</b></div>
-  </div>
-
-  <div class="botoesChamar">
-    <button class="btnGrande" id="btnPrioridade" onclick="chamar('prioridade')">
-      Chamar prioridade
-      <small id="restPri">senhas 1 a 20</small>
-    </button>
-    <button class="btnGrande" id="btnComum" onclick="chamar('comum')">
-      <span id="rotBtnComum">Chamar comum</span>
-      <small id="restCom">senhas 21 a 150</small>
-    </button>
-  </div>
-
-  <button id="btnAbrirTrabalho" onclick="irPara('trabalho')">📱 Modo atendimento (site + chamada)</button>
-  <button class="linkVoltar" onclick="trocarSite()">trocar o site do modo atendimento</button>
-
-  <button id="btnRepetir" onclick="repetir()">🔁 Repetir última chamada</button>
-
-  <div id="caixaEspecifica">
-    <h3>Chamar uma senha específica</h3>
-    <div class="linhaEspec">
-      <input type="number" id="espNum" min="1" max="150" placeholder="nº" oninput="dicaEspecifica()">
-      <button id="btnEspecifica" onclick="chamarEspecifica()">Chamar</button>
-    </div>
-    <label class="check linhaEspec" style="justify-content:flex-start;gap:8px;font-size:.85rem">
-      <input type="checkbox" id="chkMover" checked onchange="dicaEspecifica()">
-      <span>Seguir a fila a partir desta senha</span>
-    </label>
-    <span class="dica" id="dicaEspec"></span>
-  </div>
-
-  <div id="caixaIntervalo">
-    <h3>Chamar intervalo de senhas</h3>
-    <div class="linhaIntervalo">
-      <label>De <input type="number" id="intDe" min="1" max="150" placeholder="21"></label>
-      <label>até <input type="number" id="intAte" min="1" max="150" placeholder="40"></label>
-    </div>
-    <input type="text" id="intMsg" placeholder="Dirijam-se à sala de atendimento" maxlength="120">
-    <button id="btnIntervalo" onclick="chamarIntervalo()">📣 Anunciar intervalo</button>
-  </div>
-
-  <div id="avisoAtend"></div>
-  <button class="linkVoltar" onclick="irPara('home')">Início</button>
-</div>
-
-<!-- ===================== MODO ATENDIMENTO (formulário + chamada) ===================== -->
+<!-- ===================== ATENDER (site + chamada) ===================== -->
 <div id="telaTrabalho" class="oculto">
-  <!-- área do formulário -->
+  <div id="topoTrabalho"><span id="nomeSite">Atendimento</span><span id="rotGuiche"></span></div>
+  <div class="avisoOffline oculto">Sem conexão. As chamadas não estão sendo registradas.</div>
+
   <div id="areaForm">
     <iframe id="frameForm" title="Site do atendimento"
             allow="camera; microphone; geolocation; clipboard-write"></iframe>
 
-    <!-- o atendente escolhe entre os sites cadastrados na Administração -->
+    <!-- sem site: a senha chamada ocupa a tela -->
+    <div id="soChamar" class="vazia oculto">
+      <div id="rotSo">Nenhuma senha chamada</div>
+      <div id="senhaSo"></div>
+      <p id="dicaSo"></p>
+    </div>
+
+    <!-- o atendente escolhe entre os sites cadastrados em Preparar a missão -->
     <div id="escolhaSite"><div>
-      <h2 id="tituloSites">Escolha o site do atendimento</h2>
+      <h1 id="tituloSites">Qual site você vai usar?</h1>
       <p class="dica" id="dicaSites"></p>
       <div id="listaSites"></div>
       <button class="linkVoltar oculto" id="btnVoltarSite" onclick="mostrarEscolha(false)">Voltar sem trocar</button>
+      <button class="vazado" id="btnSoChamar" onclick="soChamarSenhas()">Só chamar senhas, sem site</button>
     </div></div>
 
     <!-- dica discreta caso o site recuse ser embutido -->
@@ -361,68 +286,100 @@
 
   <!-- barra de chamada: sempre visível, nunca coberta -->
   <div id="barraChamada">
-    <div id="infoChamada">
-      <span class="rotBarra" id="rotBarra">última</span>
-      <b id="senhaBarra">—</b>
-    </div>
-    <div id="botoesBarra">
-      <button class="btnBarra pri oculto" id="barraPri" onclick="chamarDaBarra('prioridade')">Prioridade</button>
-      <button class="btnBarra com" id="barraCom" onclick="chamarDaBarra('comum')">Próxima</button>
-    </div>
-    <div id="iconesBarra">
-      <button class="iconeBarra" id="btnRecarregarForm" onclick="recarregarFormulario()" title="Recarregar o site">⟳</button>
-      <button class="iconeBarra oculto" id="btnTrocarSite" onclick="mostrarEscolha(true)" title="Trocar de site" aria-label="Trocar de site">⇄</button>
-      <button class="iconeBarra" onclick="recolherBarra(true)" title="Recolher">▾</button>
-      <button class="iconeBarra" onclick="irPara('atendente')" title="Mais opções">⋯</button>
+    <div id="avisoAtend" role="status"></div>
+    <div id="corpoBarra">
+      <div id="linhaSenha">
+        <b id="senhaBarra" class="vazia">—</b>
+        <span id="rotBarra">Nenhuma senha chamada</span>
+        <button id="btnRepetir" onclick="repetir()">Repetir</button>
+        <button id="btnMais" onclick="abrirFolha()">Mais</button>
+      </div>
+      <div id="botoesBarra">
+        <button class="btnBarra pri oculto" id="barraPri" onclick="chamar('prioridade')"><span>Prioridade</span><small id="restPri"></small></button>
+        <button class="btnBarra com" id="barraCom" onclick="chamar('comum')"><span id="rotCom">Próxima</span><small id="restCom"></small></button>
+      </div>
     </div>
   </div>
 
-  <!-- quando recolhida, vira uma bolha flutuante -->
-  <button id="bolhaChamada" class="oculto" onclick="recolherBarra(false)">
-    <span id="bolhaSenha">—</span>
-  </button>
+  <!-- barra escondida: sobra só a senha atual, que a traz de volta -->
+  <button id="bolhaChamada" class="com oculto" onclick="recolherBarra(false)" aria-label="Mostrar os botões de chamar">—</button>
+
+  <!-- por cima do site, sem sair dele: o que foi preenchido continua lá -->
+  <dialog id="folhaMais" aria-labelledby="tituloMais">
+    <div id="cabFolha"><h2 id="tituloMais">Mais opções</h2><button class="linkVoltar" onclick="fecharFolha()">Fechar</button></div>
+    <div id="avisoFolha" role="status"></div>
+    <section>
+      <h3>Chamar uma senha específica</h3>
+      <div class="linhaFolha">
+        <input type="number" id="espNum" min="1" placeholder="Número" aria-label="Número da senha" oninput="dicaEspecifica()">
+        <button class="cheio" id="btnEspecifica" onclick="chamarEspecifica()">Chamar</button>
+      </div>
+      <label class="check"><input type="checkbox" id="chkMover" checked onchange="dicaEspecifica()"> Continuar a fila a partir dela</label>
+      <span class="dica" id="dicaEspec"></span>
+    </section>
+    <section>
+      <h3>Chamar um intervalo</h3>
+      <div class="linhaFolha">
+        <input type="number" id="intDe" min="1" placeholder="21" aria-label="Da senha"> a
+        <input type="number" id="intAte" min="1" placeholder="40" aria-label="Até a senha">
+        <button class="cheio" id="btnIntervalo" onclick="chamarIntervalo()">Anunciar</button>
+      </div>
+      <input type="text" id="intMsg" placeholder="Dirijam-se à sala de atendimento" aria-label="Mensagem do intervalo" maxlength="120">
+    </section>
+    <section>
+      <div class="gradeFolha">
+        <button id="btnTrocarSite" onclick="fecharFolha(); mostrarEscolha(true)">Trocar site</button>
+        <button id="btnTrocarGuiche" onclick="trocarGuiche()">Trocar guichê</button>
+        <button id="btnRecarregarForm" onclick="recarregarFormulario()">Recarregar o site</button>
+        <button id="btnEsconderBarra" onclick="fecharFolha(); recolherBarra(true)">Esconder os botões</button>
+      </div>
+      <span class="dica" id="andamento"></span>
+      <button class="linkVoltar" onclick="irPara('home')">Sair para o início</button>
+    </section>
+  </dialog>
 </div>
 
 <!-- ===================== PAINEL ===================== -->
 <div id="telaPainel" class="oculto">
-  <div id="areaSlides"><div id="marcaOcioso">Aguardando chamadas…</div></div>
+  <div id="areaSlides"></div>
+
+  <div id="rodapePainel">
+    <p>Fique com sua senha na mão. Quando o número aparecer aqui, vá ao guichê indicado.</p>
+    <div id="legenda"><span><i class="pri"></i>Prioridade</span><span><i class="com"></i>Comum</span></div>
+    <div class="avisoOffline oculto" id="offPainel">Sem conexão</div>
+  </div>
 
   <div id="faixaHist">
-    <h3>Últimas<br>senhas</h3>
+    <div id="cabHist"><span>Senha</span><span>Guichê</span></div>
     <div id="faixaItens"></div>
-    <div class="avisoOffline oculto" id="offPainel" style="padding:6px 12px;font-size:.75rem">⚠️ sem conexão</div>
   </div>
 
   <div id="overlayChamada" class="oculto">
-    <div class="rot">Senha</div>
-    <div class="tag" id="ovTag"></div>
-    <div class="num" id="ovNum">—</div>
-    <div class="gui" id="ovGui"></div>
+    <div id="ovSenha"><div class="rot" id="ovRot">Senha</div><div id="ovNum">—</div></div>
+    <div id="ovGuiche"><div class="rot">Guichê</div><div id="ovGui"></div></div>
+    <div id="ovMsg"></div>
   </div>
 
-  <div id="avisoVozPainel" class="oculto" onclick="irPara('config')">
-    ⚠️ voz da internet fora do ar
-  </div>
+  <button id="avisoVozPainel" class="oculto" onclick="irPara('config')">Voz da internet fora do ar</button>
 
   <div id="barraPainel">
-    <button onclick="telaCheia()">⛶ Tela cheia</button>
-    <button id="btnSlides" onclick="alternarSlides()">▶ Iniciar slides</button>
+    <button onclick="telaCheia()">Tela cheia</button>
+    <button id="btnSlides" onclick="alternarSlides()">Iniciar slides</button>
+    <button onclick="irPara('config')">Som, voz e slides</button>
     <span class="sep"></span>
-    <button onclick="irPara('config')">⚙️ Configurações</button>
-    <button onclick="irPara('home')">✕ Sair</button>
+    <button onclick="irPara('home')">Sair</button>
   </div>
 </div>
 
 <!-- ===================== CONFIGURAÇÕES ===================== -->
 <div id="telaConfig" class="oculto">
-  <div class="cabConfig">
-    <h2>⚙️ Configurações do painel</h2>
-    <p class="dica">Valem para <b>este computador</b>. O notebook do projetor tem as suas;
-       cada atendente, as dele.</p>
-  </div>
+  <button class="linkVoltar" onclick="irPara('painel')">Voltar ao painel</button>
+  <h1>Som, voz e slides</h1>
+  <p class="dica" style="margin-bottom:28px">Valem para <b>este computador</b>. O computador do projetor tem os seus.</p>
 
-  <div class="blocoCfg">
-    <h3>🔔 Som de aviso</h3>
+  <section class="secao">
+    <header><h2>Som de aviso</h2></header>
+    <div class="corpo">
     <div class="linhaCfg">
       <select id="selSom">
         <optgroup label="Campainhas">
@@ -447,7 +404,7 @@
           <option value="proprio">Meu arquivo de som</option>
         </optgroup>
       </select>
-      <button onclick="tocarSom()">▶ Testar som</button>
+      <button onclick="tocarSom()">Testar som</button>
     </div>
     <div class="linhaCfg">
       <label style="flex:1">Volume
@@ -460,10 +417,12 @@
       <span id="infoSom" class="dica">nenhum arquivo</span>
     </div>
     <span class="dica">Para "Meu arquivo de som", use um MP3 ou WAV curto (2 a 4 segundos).</span>
-  </div>
+    </div>
+  </section>
 
-  <div class="blocoCfg">
-    <h3>🔊 Caixa de som Bluetooth</h3>
+  <section class="secao">
+    <header><h2>Caixa de som Bluetooth</h2></header>
+    <div class="corpo">
     <div class="linhaCfg">
       <label class="check"><input type="checkbox" id="chkKeep" checked> Manter a caixa acordada</label>
     </div>
@@ -473,14 +432,16 @@
       </label>
       <span id="valBt" class="valZoom">400ms</span>
     </div>
-    <button onclick="testarBluetooth()">▶ Testar (som + voz)</button>
+    <button onclick="testarBluetooth()">Testar (som + voz)</button>
     <span class="dica">Caixas Bluetooth desligam sozinhas quando ficam sem áudio e cortam o começo
       do anúncio. O sistema envia um sinal contínuo inaudível para evitar isso. Se ainda cortar,
       aumente a espera até parar.</span>
-  </div>
+    </div>
+  </section>
 
-  <div class="blocoCfg">
-    <h3>🗣 Voz do anúncio</h3>
+  <section class="secao">
+    <header><h2>Voz do anúncio</h2></header>
+    <div class="corpo">
     <div class="linhaCfg">
       <label class="check"><input type="checkbox" id="chkVoz" checked> Anunciar por voz</label>
     </div>
@@ -491,7 +452,7 @@
     </div>
     <div class="linhaCfg" id="linhaVozNet">
       <select id="selVozNet"></select>
-      <button onclick="testarVoz()">🗣 Testar</button>
+      <button onclick="testarVoz()">Testar</button>
     </div>
     <div class="linhaCfg">
       <label class="check"><input type="checkbox" id="chkMulti" onchange="recarregarVozesNet()">
@@ -506,7 +467,7 @@
     </div>
     <div class="linhaCfg" id="linhaVozLocal">
       <select id="selVoz"><option value="">Voz automática (pt)</option></select>
-      <button onclick="testarVoz()">🗣 Testar</button>
+      <button onclick="testarVoz()">Testar</button>
     </div>
     <div class="linhaCfg">
       <label class="check"><input type="checkbox" id="chkTodasVozes" onchange="montarVozes()"> Mostrar vozes de outros idiomas</label>
@@ -527,21 +488,23 @@
     </div>
     <span id="statusVoz" class="dica" style="min-height:16px"></span>
     <div class="linhaCfg">
-      <button id="btnReconectar" onclick="reconectarVoz()">🔄 Reconectar voz</button>
+      <button id="btnReconectar" onclick="reconectarVoz()">Reconectar voz</button>
       <label class="check"><input type="checkbox" id="chkAutoRecon" checked> Tentar reconectar sozinho</label>
     </div>
     <span class="dica">Use o botão se o anúncio voltar a sair com a voz do computador. Com a opção
       automática ligada, o sistema tenta sozinho a cada minuto enquanto estiver fora do ar.</span>
-  </div>
+    </div>
+  </section>
 
-  <div class="blocoCfg">
-    <h3>🖼 Slides do projetor</h3>
+  <section class="secao">
+    <header><h2>Slides do projetor</h2></header>
+    <div class="corpo">
     <div class="linhaCfg">
       <input type="file" id="arqSlides" accept="image/*,application/pdf" multiple>
     </div>
     <div class="linhaCfg">
       <span id="infoSlidesSalvos" class="dica">nenhum slide salvo</span>
-      <button onclick="limparSlides()">🗑 Limpar slides</button>
+      <button onclick="limparSlides()">Limpar slides</button>
     </div>
     <div class="linhaCfg">
       <label class="check"><input type="checkbox" id="chkAuto"> Iniciar sozinho ao abrir o painel</label>
@@ -565,90 +528,106 @@
     </div>
     <span id="statusZoom" class="dica" style="color:var(--verde);min-height:16px"></span>
     <div id="previaZoom"><span class="dica">Carregue slides para ver a prévia</span></div>
-    <span class="dica">📱 O zoom vale para o projetor e pode ser ajustado daqui ou de outro aparelho
+    <span class="dica">O zoom vale para o projetor e pode ser ajustado daqui ou de outro aparelho
       (celular, por exemplo) — leva uns 3 segundos para o projetor obedecer.</span>
     <span class="dica">Acima de 100% a imagem é ampliada a partir do centro e as bordas ficam de fora.</span>
     <span class="dica">Os slides ficam gravados neste computador — não precisa carregar de novo amanhã.</span>
-  </div>
+    </div>
+  </section>
 
   <div class="linhaCfg">
-    <button class="btnVoltarPainel" onclick="irPara('painel')">← Voltar ao painel</button>
+    <button class="cheio" onclick="irPara('painel')">Voltar ao painel</button>
     <button class="linkVoltar" onclick="irPara('home')">Início</button>
   </div>
 </div>
 
-<!-- ===================== ADMIN ===================== -->
+<!-- ===================== PREPARAR A MISSÃO ===================== -->
 <div id="telaAdmin" class="oculto">
-  <div class="caixaAdmin">
-    <h2>⚙️ Administração</h2>
-    <div class="linhaStat"><span id="rotPri">Prioridade</span><b id="stPri">—</b></div>
-    <div class="linhaStat"><span id="rotCom">Comum</span><b id="stCom">—</b></div>
-    <input type="password" id="pinCampo" class="oculto" placeholder="PIN" inputmode="numeric">
-    <button id="btnReset" onclick="resetar()">Reiniciar ciclo de senhas</button>
-    <div id="msgAdmin"></div>
-  </div>
+  <button class="linkVoltar" onclick="irPara('home')">Voltar ao início</button>
+  <h1>Preparar a missão</h1>
+  <label id="caixaPin" class="oculto">PIN
+    <input type="password" id="pinCampo" inputmode="numeric" autocomplete="off"></label>
 
-  <div class="caixaAdmin">
-    <h2>🎫 Faixas de senha</h2>
-    <label class="check cfgSenha"><input type="checkbox" id="chkPri" onchange="alternarPri()"> Usar senhas prioritárias</label>
-    <div class="linhaCfgSenha" id="linhaQtdPri">
-      <label>Quantidade de prioritárias
-        <input type="number" id="numQtdPri" min="1" max="9998" value="20">
-      </label>
+  <section class="secao" id="caixaSites">
+    <header><h2>Sites do atendimento</h2>
+      <p class="dica">O atendente escolhe um destes e não digita endereço. A lista vale para todos os aparelhos.
+        Os endereços ficam visíveis para quem tiver o link do sistema: não use links com senha.</p></header>
+    <div class="corpo">
+      <div id="editorSites"></div>
+      <div id="testeSite" class="oculto">
+        <span class="dica">É assim que o atendente verá <b id="nomeTeste"></b>. Se a área ficar em branco ou
+          mostrar um erro, esse site não permite ser aberto dentro do sistema.</span>
+        <iframe id="frameTeste" title="Teste do site"></iframe>
+        <button class="linkVoltar" onclick="fecharTeste()">Fechar teste</button>
+      </div>
+      <div class="linhaCfg">
+        <button class="cheio" id="btnSalvarSites" onclick="salvarSites()">Salvar sites</button>
+        <button id="btnNovoSite" onclick="novoSite()">Adicionar site</button>
+      </div>
+      <div id="msgSites" role="status"></div>
     </div>
-    <div class="linhaCfgSenha">
-      <label>Total de senhas distribuídas
-        <input type="number" id="numTotal" min="1" max="9999" value="150">
-      </label>
-    </div>
-    <div id="resumoFaixas" class="dica"></div>
-    <button id="btnSalvarFaixas" onclick="salvarFaixas()">Salvar faixas</button>
-    <span class="dica">⚠️ Salvar aqui reinicia a contagem: a fila volta ao começo das novas faixas.
-      Faça antes de começar o atendimento do dia.</span>
-    <div id="msgFaixas"></div>
-  </div>
+  </section>
 
-  <div class="caixaAdmin" id="caixaSites">
-    <h2>🌐 Sites do modo atendimento</h2>
-    <span class="dica" style="text-align:left">O atendente escolhe entre estes sites e não digita endereços.
-      A lista vale para todos os aparelhos. Os endereços ficam visíveis para quem tiver o link do sistema:
-      não use links com senha.</span>
-    <div id="editorSites"></div>
-    <button id="btnNovoSite" onclick="novoSite()">+ Adicionar site</button>
-    <div id="testeSite" class="oculto">
-      <span class="dica">É assim que o atendente verá <b id="nomeTeste"></b>. Se a área ficar em branco ou
-        mostrar um erro, esse site não permite ser aberto dentro do sistema.</span>
-      <iframe id="frameTeste" title="Teste do site"></iframe>
-      <button class="linkVoltar" onclick="fecharTeste()">fechar teste</button>
+  <section class="secao">
+    <header><h2>Faixas de senha</h2>
+      <p class="dica">Confira com o papel que será entregue na recepção.</p></header>
+    <div class="corpo">
+      <div id="resumoFaixas"></div>
+      <label class="check"><input type="checkbox" id="chkPri" onchange="alternarPri()"> Usar senhas prioritárias</label>
+      <div class="camposFaixa">
+        <label id="linhaQtdPri">Quantidade de prioritárias
+          <input type="number" id="numQtdPri" min="1" max="9998" value="20"></label>
+        <label>Total de senhas distribuídas
+          <input type="number" id="numTotal" min="1" max="9999" value="150"></label>
+      </div>
+      <div class="linhaCfg">
+        <button class="cheio" id="btnSalvarFaixas" onclick="salvarFaixas()">Salvar faixas</button>
+        <span class="dica">Salvar recomeça a contagem das duas filas.</span>
+      </div>
+      <div id="msgFaixas" role="status"></div>
     </div>
-    <button id="btnSalvarSites" onclick="salvarSites()">Salvar sites</button>
-    <div id="msgSites" role="status"></div>
-  </div>
+  </section>
 
-  <div class="caixaAdmin">
-    <h2>📊 Relatório</h2>
-    <div id="resumoRel" class="dica">Carregando…</div>
-    <button id="btnCsv" onclick="baixarCsv()">⬇ Baixar CSV das chamadas</button>
-    <button class="linkVoltar" onclick="limparRelatorio()">apagar registro do relatório</button>
-  </div>
-  <button class="linkVoltar" onclick="irPara('home')">Início</button>
+  <section class="secao">
+    <header><h2>Fim do dia</h2>
+      <p class="dica">Baixe o relatório antes de recomeçar a contagem.</p></header>
+    <div class="corpo">
+      <div class="linhaStat"><span id="rotPri">Prioridade</span><b id="stPri">—</b></div>
+      <div class="linhaStat"><span id="rotComum">Comum</span><b id="stCom">—</b></div>
+      <div id="resumoRel" class="dica">Carregando…</div>
+      <div class="linhaCfg">
+        <button class="cheio" id="btnCsv" onclick="baixarCsv()">Baixar relatório</button>
+        <button id="btnReset" onclick="resetar()">Recomeçar a contagem</button>
+        <button class="linkVoltar perigo" onclick="limparRelatorio()">Apagar relatório</button>
+      </div>
+      <div id="msgAdmin" role="status"></div>
+    </div>
+  </section>
+
+  <section class="secao">
+    <header><h2>Som, voz e slides</h2>
+      <p class="dica">Valem só para o computador em que são ajustados. Abra no computador do projetor.</p></header>
+    <div class="corpo"><div class="linhaCfg"><button onclick="irPara('config')">Abrir ajustes do projetor</button></div></div>
+  </section>
 </div>
 
 <script>
 /* ================================================================
    NAVEGAÇÃO
 ================================================================ */
-const telas = ['home','guiche','atendente','trabalho','painel','config','admin'];
+const telas = ['home','guiche','trabalho','painel','config','admin'];
 let guiche = localStorage.getItem('guiche') || '';
 let pinNecessario = false;
 
 function irPara(t){
+  if (t === 'atendente') t = 'trabalho';   // links antigos: hoje é uma tela só
+  fecharFolha();
+  clearInterval(pollAtend);
   telas.forEach(x => document.getElementById('tela' + x[0].toUpperCase() + x.slice(1)).classList.add('oculto'));
   document.getElementById('tela' + t[0].toUpperCase() + t.slice(1)).classList.remove('oculto');
   location.hash = t === 'home' ? '' : t;
-  if (t === 'atendente') iniciarAtendente();
   if (t === 'trabalho'){
-    if (!guiche){ destinoAposGuiche = 'trabalho'; return irPara('guiche'); }
+    if (!guiche){ return irPara('guiche'); }
     iniciarTrabalho();
   }
   if (t === 'painel') iniciarPainel();
@@ -660,7 +639,7 @@ function irPara(t){
 
 // valor reservado para atendimento que não é feito em guichê numerado
 const SEM_GUICHE = 'sem';
-let destinoAposGuiche = null;   // para onde ir depois de escolher o guichê
+let trocandoGuiche = false;   // veio de um atendimento em curso: Voltar retorna a ele
 // só um número conta como guichê: 'sem', '', '?', '-' e afins viram "sem guichê"
 const numGuiche = g => String(g ?? '').trim();
 const temGuiche = g => /^\d+$/.test(numGuiche(g));
@@ -670,9 +649,9 @@ const temGuiche = g => /^\d+$/.test(numGuiche(g));
   const escolher = valor => {
     guiche = String(valor);
     localStorage.setItem('guiche', guiche);
-    // quem abriu o link do modo atendimento volta para lá, não para a tela cheia
-    irPara(destinoAposGuiche === 'trabalho' ? 'trabalho' : 'atendente');
-    destinoAposGuiche = null;
+    trocandoGuiche = false;
+    pintarSenhaBarra(null);              // a senha mostrada era do guichê anterior
+    irPara('trabalho');
   };
   for (let i = 1; i <= 20; i++){
     const b = document.createElement('button');
@@ -681,11 +660,16 @@ const temGuiche = g => /^\d+$/.test(numGuiche(g));
     g.appendChild(b);
   }
   const b = document.createElement('button');
-  b.textContent = 'Sem guichê';
-  b.id = 'btnSemGuiche';
+  b.textContent = 'Atender sem guichê';
+  b.id = 'btnSemGuiche'; b.className = 'vazado';
   b.onclick = () => escolher(SEM_GUICHE);
   g.appendChild(b);
 })();
+
+// pelo início, o atendente sempre confirma o guichê: o aparelho pode ter mudado de mesa
+function comecarAtendimento(){ trocandoGuiche = false; irPara('guiche'); }
+function trocarGuiche(){ trocandoGuiche = true; irPara('guiche'); }
+function voltarDoGuiche(){ irPara(trocandoGuiche ? 'trabalho' : 'home'); }
 
 /* ================================================================
    API
@@ -729,28 +713,51 @@ function marcarConexao(ok){
 ================================================================ */
 let pollAtend = null;
 
-function iniciarAtendente(){
-  const comGuiche = temGuiche(guiche);
-  document.getElementById('rotuloGuiche').textContent = comGuiche ? 'Guichê' : 'Atendimento';
-  document.getElementById('rotGuiche').textContent = comGuiche ? guiche : 'sem guichê';
-  dicaEspecifica();
-  atualizarAtendente();
-  clearInterval(pollAtend);
-  pollAtend = setInterval(atualizarAtendente, 4000);
+// recados do atendimento: na barra e, se estiver aberta, na folha de opções
+let timerAviso = null;
+function avisar(texto, cor){
+  clearTimeout(timerAviso);
+  for (const id of ['avisoAtend', 'avisoFolha']){
+    const el = document.getElementById(id);
+    el.style.color = `var(--${cor || 'vermelho'})`;
+    el.textContent = texto;
+  }
+  if (texto && cor === 'verde') timerAviso = setTimeout(() => avisar(''), 6000);
 }
+
+function abrirFolha(){
+  avisar('');
+  dicaEspecifica();
+  document.getElementById('folhaMais').showModal();
+}
+function fecharFolha(){
+  const f = document.getElementById('folhaMais');
+  if (f.open) f.close();
+}
+// tocar fora da folha também fecha
+document.getElementById('folhaMais').addEventListener('click', ev => {
+  if (ev.target !== ev.currentTarget) return;
+  const c = ev.currentTarget.getBoundingClientRect();
+  if (ev.clientY < c.top || ev.clientX < c.left || ev.clientX > c.right) fecharFolha();
+});
 
 /* ================================================================
    MODO ATENDIMENTO — formulário embutido + barra de chamada fixa
    Picture-in-Picture com botões não existe em navegador de celular,
    então o caminho é o inverso: o formulário vem para dentro daqui.
 ================================================================ */
-// Os sites são cadastrados na Administração e chegam junto com o estado.
+// Os sites são cadastrados em Preparar a missão e chegam junto com o estado.
 let sites = null;            // null = o servidor ainda não respondeu
 let siteAberto = null;       // site carregado no iframe
 let escolhendo = false;      // o atendente pediu para trocar
+const SEM_SITE = 'nenhum';   // valor guardado quando o atendente prefere só chamar
+let semSite = localStorage.getItem('siteAtendimento') === SEM_SITE;
 localStorage.removeItem('urlFormulario');   // versão antiga: endereço digitado no aparelho
 
 function iniciarTrabalho(){
+  document.getElementById('rotGuiche').textContent = temGuiche(guiche) ? 'Guichê ' + guiche : 'Sem guichê';
+  recolherBarra(localStorage.getItem('barraRecolhida') === '1');
+  avisar('');
   pintarTrabalho();
   // mantém a barra em dia com a fila, como na tela de atendente
   atualizarAtendente();
@@ -778,24 +785,32 @@ function sitesSemConexao(){
    atendimento não pode apagar o que ele está preenchendo. */
 function pintarTrabalho(){
   const visivel = !document.getElementById('telaTrabalho').classList.contains('oculto');
-  if (visivel && !siteAberto && !escolhendo && sites){
+  if (visivel && !siteAberto && !escolhendo && !semSite && sites){
     const ultimo = localStorage.getItem('siteAtendimento');
     const s = sites.find(x => x.url === ultimo) || (sites.length === 1 ? sites[0] : null);
     if (s) return abrirSite(s);
   }
-  document.getElementById('escolhaSite').classList.toggle('oculto', Boolean(siteAberto) && !escolhendo);
-  document.getElementById('btnVoltarSite').classList.toggle('oculto', !siteAberto);
-  document.getElementById('btnRecarregarForm').classList.toggle('oculto', !siteAberto);
+  // lista vazia não prende ninguém: a tela vira só a chamada de senhas
+  const nadaCadastrado = Boolean(sites) && !sites.length && !siteAberto;
+  const soChamar = !escolhendo && (semSite || nadaCadastrado);
+  const mostra = (id, sim) => document.getElementById(id).classList.toggle('oculto', !sim);
+  mostra('soChamar', soChamar);
+  mostra('escolhaSite', !soChamar && (escolhendo || !siteAberto));
+  mostra('btnVoltarSite', escolhendo && (siteAberto || semSite));
+  mostra('btnRecarregarForm', siteAberto && !semSite);
   // só oferece a troca se houver para onde trocar
-  document.getElementById('btnTrocarSite').classList.toggle('oculto',
-    !siteAberto || !(sites || []).some(x => x.url !== siteAberto.url));
+  mostra('btnTrocarSite', siteAberto || (sites || []).length);
+  // o site aberto continua carregado por trás: o aviso dele não cabe aqui
+  if (soChamar || escolhendo) mostra('avisoFrame', false);
 
-  document.getElementById('tituloSites').textContent =
-    sites && !sites.length ? 'Nenhum site cadastrado' : 'Escolha o site do atendimento';
+  document.getElementById('nomeSite').textContent =
+    soChamar ? 'Chamar senhas' : siteAberto ? siteAberto.nome : 'Atendimento';
+  document.getElementById('dicaSo').textContent = nadaCadastrado
+    ? 'Nenhum site cadastrado. Quem coordena pode incluir em Preparar a missão.' : '';
   document.getElementById('dicaSites').textContent =
     !sites ? (online ? 'Carregando…' : 'Sem conexão. A lista aparece quando a internet voltar.')
-    : !sites.length ? 'Peça a quem coordena para cadastrar os sites em Administração. Você já pode chamar senhas pela barra abaixo.'
-    : siteAberto ? `Abrir outro site apaga o que não foi enviado em "${siteAberto.nome}".` : '';
+    : siteAberto ? `Abrir outro site apaga o que não foi enviado em "${siteAberto.nome}".`
+    : 'Ele abre junto com os botões de chamar.';
 
   const alvo = document.getElementById('listaSites');
   alvo.textContent = '';
@@ -810,9 +825,10 @@ function pintarTrabalho(){
 
 function abrirSite(s){
   escolhendo = false;
+  semSite = false;
+  localStorage.setItem('siteAtendimento', s.url);
   if (!siteAberto || siteAberto.url !== s.url){     // tocar no site já aberto só volta a ele
     siteAberto = s;
-    localStorage.setItem('siteAtendimento', s.url);
     document.getElementById('frameForm').src = s.url;
     vigiarFrame();
   }
@@ -824,13 +840,18 @@ function mostrarEscolha(sim){
   pintarTrabalho();
 }
 
-function trocarSite(){
-  escolhendo = true;
-  irPara('trabalho');
+// não descarrega o site aberto: voltar a ele traz o que já estava preenchido
+function soChamarSenhas(){
+  escolhendo = false;
+  semSite = true;
+  localStorage.setItem('siteAtendimento', SEM_SITE);
+  pintarTrabalho();
 }
 
 function recarregarFormulario(){
   if (!siteAberto) return;
+  if (!confirm('Recarregar apaga o que foi preenchido e não enviado. Continuar?')) return;
+  fecharFolha();
   // se o site saiu da lista, recarregar leva à escolha em vez de reabri-lo
   if (sites && !sites.some(x => x.url === siteAberto.url)) return mostrarEscolha(true);
   const frame = document.getElementById('frameForm');
@@ -849,6 +870,7 @@ function vigiarFrame(){
   // não há como saber de fora se o site recusou ser embutido; então o aviso
   // aparece discreto por alguns segundos e some sozinho se estiver tudo bem
   timerFrame = setTimeout(() => {
+    if (semSite || escolhendo) return;
     aviso.classList.remove('oculto');
     timerFrameFim = setTimeout(() => aviso.classList.add('oculto'), 9000);
   }, 3500);
@@ -869,47 +891,25 @@ function recolherBarra(recolher){
   localStorage.setItem('barraRecolhida', recolher ? '1' : '0');
 }
 
-/* Chamada feita pela barra: mesmo caminho da tela de atendente, com retorno próprio */
-async function chamarDaBarra(tipo){
-  if (chamadaEmCurso) return;
-  const r = await chamar(tipo);
-  const senha = document.getElementById('senhaBarra');
-  if (r && r.esgotado){
-    senha.textContent = 'fim';
-    alert(tipo === 'prioridade'
-      ? 'Todas as senhas prioritárias já foram chamadas.'
-      : 'Todas as senhas já foram chamadas.');
-  } else if (r && r.falhou){
-    alert('Falha de conexão. Confira se a senha foi chamada antes de chamar de novo.');
-  } else if (r && r.chamada){
-    pintarSenhaBarra(r.chamada);
-  }
-  atualizarAtendente();
-}
-
+/* Mostra a última senha deste guichê na barra, na bolha e na tela sem site */
 function pintarSenhaBarra(c){
-  if (!c) return;
-  const el = document.getElementById('senhaBarra');
-  el.textContent = c.senha;
-  el.className = c.tipo === 'prioridade' ? 'pri' : 'com';
-  document.getElementById('bolhaSenha').textContent = c.senha;
-}
-
-/* Mantém a barra sincronizada com o estado vindo do servidor */
-function pintarBarraAtend(e, minha){
-  const temPri = e.config && e.config.prioridadeAtiva;
-  const restPri = e.limites.maxPrioridade - e.prioridade;
-  const restCom = e.limites.maxComum - e.comum;
-  const bPri = document.getElementById('barraPri');
-  const bCom = document.getElementById('barraCom');
-  if (!bPri) return;
-  bPri.classList.toggle('oculto', !temPri);
-  bCom.textContent = temPri ? 'Comum' : 'Próxima';
-  if (!chamadaEmCurso){
-    bPri.disabled = restPri <= 0;
-    bCom.disabled = restCom <= 0;
-  }
-  if (minha) pintarSenhaBarra(minha);
+  const tipo = !c ? 'vazia' : c.tipo === 'prioridade' ? 'pri' : 'com';
+  const senha = c ? String(c.senha) : '—';
+  const barra = document.getElementById('senhaBarra');
+  barra.textContent = senha;
+  barra.className = tipo;
+  const bolha = document.getElementById('bolhaChamada');
+  bolha.textContent = senha;
+  bolha.classList.toggle('pri', tipo === 'pri');
+  bolha.classList.toggle('com', tipo !== 'pri');
+  const rotulo = c ? 'Você chamou' : 'Nenhuma senha chamada';
+  document.getElementById('rotBarra').textContent = rotulo;
+  document.getElementById('rotSo').textContent = rotulo;
+  const so = document.getElementById('senhaSo');
+  so.textContent = c ? senha : '';
+  so.classList.toggle('longa', senha.length > 3);
+  const area = document.getElementById('soChamar');
+  for (const x of ['vazia', 'pri', 'com']) area.classList.toggle(x, x === tipo);
 }
 
 let chamadaEmCurso = false;   // trava contra duplo clique
@@ -917,7 +917,7 @@ let chamadaEmCurso = false;   // trava contra duplo clique
 // bloqueia os botões de chamada por alguns instantes
 function travarBotoes(travado){
   chamadaEmCurso = travado;
-  ['btnPrioridade','btnComum','btnEspecifica','barraPri','barraCom'].forEach(id => {
+  ['barraPri','barraCom','btnEspecifica','btnRepetir','btnIntervalo'].forEach(id => {
     const b = document.getElementById(id);
     if (b) b.disabled = travado;
   });
@@ -934,94 +934,70 @@ async function atualizarAtendente(){
     const restCom = e.limites.maxComum - e.comum;
     const temPri = e.config && e.config.prioridadeAtiva;
 
-    // sem fila prioritária: o botão some e o comum vira "próxima senha"
-    document.getElementById('btnPrioridade').classList.toggle('oculto', !temPri);
-    document.getElementById('rotBtnComum').textContent = temPri ? 'Chamar comum' : 'Chamar próxima senha';
-
-    document.getElementById('restPri').textContent =
-      restPri > 0 ? `última: ${e.prioridade || '—'} · restam ${restPri}` : 'esgotadas';
-    document.getElementById('restCom').textContent =
-      restCom > 0
-        ? `última: ${e.comum > e.limites.baseComum ? e.comum : '—'} · restam ${restCom}`
-        : 'esgotadas';
+    // sem fila prioritária: o botão some e o comum vira "próxima"
+    document.getElementById('barraPri').classList.toggle('oculto', !temPri);
+    document.getElementById('rotCom').textContent = temPri ? 'Comum' : 'Próxima';
+    const restam = n => n > 1 ? `restam ${n}` : n === 1 ? 'resta 1' : 'esgotadas';
+    document.getElementById('restPri').textContent = restam(restPri);
+    document.getElementById('restCom').textContent = restam(restCom);
     if (!chamadaEmCurso){
-      document.getElementById('btnPrioridade').disabled = restPri <= 0;
-      document.getElementById('btnComum').disabled = restCom <= 0;
+      document.getElementById('barraPri').disabled = restPri <= 0;
+      document.getElementById('barraCom').disabled = restCom <= 0;
+      // durante a trava a barra já mostra a senha recém-chamada: uma leitura atrasada não a desfaz
+      pintarSenhaBarra((e.historico || []).find(c => String(c.guiche) === String(guiche) && !c.intervalo));
     }
 
     // andamento geral
-    document.getElementById('andPri').textContent = temPri
-      ? `${e.prioridade}/${e.limites.maxPrioridade}` : '—';
-    document.getElementById('andCom').textContent =
-      `${Math.max(e.comum - e.limites.baseComum, 0)}/${e.limites.maxComum - e.limites.baseComum}`;
-    document.getElementById('andTotal').textContent =
-      e.prioridade + Math.max(e.comum - e.limites.baseComum, 0);
-
-    const minha = (e.historico || []).find(c => String(c.guiche) === String(guiche) && !c.intervalo);
-    pintarBarraAtend(e, minha);          // mantém a barra do modo atendimento em dia
-    if (minha){
-      document.getElementById('numAtend').textContent = minha.senha;
-      const tag = document.getElementById('tagAtend');
-      tag.textContent = minha.tipo === 'prioridade' ? 'PRIORIDADE' : 'COMUM';
-      tag.className = 'tag ' + (minha.tipo === 'prioridade' ? 'tagPri' : 'tagCom');
-    }
+    const comuns = Math.max(e.comum - e.limites.baseComum, 0);
+    document.getElementById('andamento').textContent = 'Já chamadas: ' +
+      (temPri ? `${e.prioridade} de ${e.limites.maxPrioridade} prioritárias e ` : '') +
+      `${comuns} de ${e.limites.maxComum - e.limites.baseComum} ${temPri ? 'comuns' : 'senhas'}.`;
   }catch(err){ marcarConexao(false); sitesSemConexao(); }
 }
 
 async function chamar(tipo){
   if (chamadaEmCurso) return;          // ignora o segundo clique
   travarBotoes(true);
-  const aviso = document.getElementById('avisoAtend');
-  aviso.textContent = '';
+  avisar('');
   try{
     const r = await api('POST', { acao: 'chamar', tipo, guiche });
     if (r.esgotado){
-      aviso.textContent = tipo === 'prioridade'
-        ? 'Todas as senhas prioritárias (1–20) já foram chamadas.'
-        : 'Todas as senhas comuns (21–150) já foram chamadas.';
+      avisar(tipo === 'prioridade' ? 'Todas as senhas prioritárias já foram chamadas.' : 'Todas as senhas já foram chamadas.');
     } else if (r.chamada){
       guardarLocal(r.chamada);
-    }
+      pintarSenhaBarra(r.chamada);
+    } else avisar(r.erro || 'Não foi possível chamar.');
     marcarConexao(true);
-    setTimeout(() => travarBotoes(false), 2000);   // 2 s de trava
-    return r;
   }catch(err){
-    aviso.textContent = 'Falha de conexão. Verifique se a senha foi chamada antes de repetir.';
+    avisar('Falha de conexão. Confira se a senha foi chamada antes de chamar de novo.');
     marcarConexao(false);
-    setTimeout(() => travarBotoes(false), 2000);
-    return { falhou: true };
   }
+  setTimeout(() => travarBotoes(false), 2000);   // 2 s de trava
 }
 
 async function chamarEspecifica(){
   if (chamadaEmCurso) return;
   const campo = document.getElementById('espNum');
   const senha = Number(campo.value);
-  const aviso = document.getElementById('avisoAtend');
-  aviso.textContent = '';
-  if (!senha){ aviso.textContent = 'Digite o número da senha.'; return; }
+  avisar('');
+  if (!senha){ avisar('Digite o número da senha.'); return; }
   const mover = document.getElementById('chkMover').checked;
   travarBotoes(true);
   try{
     const r = await api('POST', { acao: 'especifica', senha, guiche, mover });
-    if (r.erro || r.ok === false) aviso.textContent = r.erro || 'Não foi possível chamar.';
+    if (r.erro || r.ok === false) avisar(r.erro || 'Não foi possível chamar.');
     else {
       campo.value = '';
       guardarLocal(r.chamada);
-      if (mover){
-        // confirma o reposicionamento para o atendente não ficar na dúvida
-        aviso.style.color = 'var(--verde)';
-        aviso.textContent = r.proxima
-          ? `Fila reposicionada: a próxima será a ${r.proxima}.`
-          : 'Fila reposicionada: esta era a última da faixa.';
-        setTimeout(() => { aviso.textContent = ''; aviso.style.color = ''; }, 6000);
-      }
-      atualizarAtendente();
-      dicaEspecifica();
+      pintarSenhaBarra(r.chamada);
+      fecharFolha();
+      // confirma o reposicionamento para o atendente não ficar na dúvida
+      if (mover) avisar(r.proxima ? `A fila segue daqui: a próxima será a ${r.proxima}.`
+                                  : 'Esta era a última senha da faixa.', 'verde');
     }
     marcarConexao(true);
   }catch(err){
-    aviso.textContent = 'Falha de conexão. Tente novamente.';
+    avisar('Falha de conexão. Confira se a senha foi chamada antes de chamar de novo.');
     marcarConexao(false);
   }
   setTimeout(() => travarBotoes(false), 2000);
@@ -1039,29 +1015,40 @@ function dicaEspecifica(){
 }
 
 async function chamarIntervalo(){
-  const aviso = document.getElementById('avisoAtend');
-  aviso.textContent = '';
+  if (chamadaEmCurso) return;
+  avisar('');
   const de = Number(document.getElementById('intDe').value);
   const ate = Number(document.getElementById('intAte').value);
-  if (!de || !ate){ aviso.textContent = 'Preencha os dois números do intervalo.'; return; }
+  if (!de || !ate){ avisar('Preencha os dois números do intervalo.'); return; }
   const msg = document.getElementById('intMsg').value.trim();
+  travarBotoes(true);
   try{
     const r = await api('POST', { acao: 'intervalo', de, ate, guiche, msg });
-    if (r.erro || r.ok === false) aviso.textContent = r.erro || 'Intervalo inválido.';
+    if (r.erro || r.ok === false) avisar(r.erro || 'Intervalo inválido.');
     else {
       document.getElementById('intDe').value = '';
       document.getElementById('intAte').value = '';
+      fecharFolha();
+      avisar(`Senhas ${de} a ${ate} anunciadas.`, 'verde');
     }
-  }catch(err){ aviso.textContent = 'Falha de conexão. Tente novamente.'; }
+  }catch(err){ avisar('Falha de conexão. Tente novamente.'); }
+  setTimeout(() => travarBotoes(false), 2000);
 }
 
 async function repetir(){
-  const aviso = document.getElementById('avisoAtend');
-  aviso.textContent = '';
+  if (chamadaEmCurso) return;
+  avisar('');
+  travarBotoes(true);
   try{
     const r = await api('POST', { acao: 'repetir', guiche });
-    if (r.erro || r.ok === false) aviso.textContent = r.erro || 'Nada para repetir.';
-  }catch(err){ aviso.textContent = 'Falha de conexão. Tente novamente.'; }
+    if (r.erro || r.ok === false) avisar(r.erro || 'Nada para repetir.');
+    else {
+      // a API repete a última chamada deste guichê, que pode ter sido um intervalo
+      const c = r.chamada || {};
+      avisar(c.intervalo ? `Repetindo o intervalo ${c.de} a ${c.ate}.` : c.senha ? `Repetindo a senha ${c.senha}.` : 'Repetindo.', 'verde');
+    }
+  }catch(err){ avisar('Falha de conexão. Tente novamente.'); }
+  setTimeout(() => travarBotoes(false), 2000);
 }
 
 /* ================================================================
@@ -1156,13 +1143,14 @@ function iniciarPainel(){
   if (somSalvo) document.getElementById('selSom').value = somSalvo;
   document.getElementById('chkVoz').checked = localStorage.getItem('vozAtiva') !== '0';
   carregarSomProprio();   // o painel precisa do arquivo em memória para tocar
+  if (!slidesAtivos) pintarOcioso();
   if (!slides.length) carregarSlidesSalvos();
   else if (!slidesAtivos && localStorage.getItem('slidesAuto') === '1') alternarSlides();
 }
 function pararPainel(){
   clearInterval(pollPainel); pollPainel = null;
   clearInterval(timerSlides); timerSlides = null; slidesAtivos = false;
-  const b = document.getElementById('btnSlides'); if (b) b.textContent = '▶ Iniciar slides';
+  const b = document.getElementById('btnSlides'); if (b) b.textContent = 'Iniciar slides';
   soltarWakeLock();
   desligarKeepAlive();
 }
@@ -1192,6 +1180,7 @@ async function cicloPainel(){
       if (rng){ rng.value = zServidor; document.getElementById('valZoom').textContent = zServidor + '%'; }
     }
 
+    document.getElementById('legenda').classList.toggle('oculto', !(e.config && e.config.prioridadeAtiva));
     desenharHistorico(hist);
     processarFila();
     marcarConexao(true);
@@ -1208,24 +1197,43 @@ async function cicloPainel(){
   }
 }
 
+let ultimaVista = null;   // chamada mais recente, para a tela sem slides
+
 function desenharHistorico(histAsc){
   const vistos = new Set(); const itens = [];
-  for (let i = histAsc.length - 1; i >= 0 && itens.length < 3; i--){
+  for (let i = histAsc.length - 1; i >= 0 && itens.length < 5; i--){
     const c = histAsc[i];
     const chave = (c.intervalo ? c.de + '-' + c.ate : c.senha) + '|' + c.guiche;
     if (!vistos.has(chave)){ vistos.add(chave); itens.push(c); }
   }
-  // com chamadas: mostra a faixa e reserva o espaço; sem chamadas: slide em tela cheia
+  // com chamadas: lista ao lado, sem cobrir o slide; sem chamadas: slide em tela cheia
   document.getElementById('telaPainel').classList.toggle('comFaixa', itens.length > 0);
-  document.getElementById('faixaItens').innerHTML = itens.map(c => c.intervalo ? `
-    <div class="itemHist int">
-      <span class="n">${c.de}–${c.ate}</span>
-      <span class="g">atendimento</span>
-    </div>` : `
-    <div class="itemHist ${c.tipo === 'prioridade' ? 'pri' : ''}">
-      <span class="n">${c.senha}</span>
-      ${temGuiche(c.guiche) ? `<span class="g">Guichê ${numGuiche(c.guiche)}</span>` : ''}
-    </div>`).join('');
+  document.getElementById('faixaItens').innerHTML = itens.map(c => {
+    if (c.intervalo) return `<div class="itemHist"><span class="n com larga intervalo">${c.de} a ${c.ate}</span></div>`;
+    const comGuiche = temGuiche(c.guiche);
+    const classes = ['n', c.tipo === 'prioridade' ? 'pri' : 'com',
+                     String(c.senha).length > 3 ? 'longa' : '', comGuiche ? '' : 'larga'].join(' ');
+    return `<div class="itemHist"><span class="${classes}">${c.senha}</span>` +
+           (comGuiche ? `<span class="g">${numGuiche(c.guiche)}</span>` : '') + '</div>';
+  }).join('');
+  ultimaVista = itens.find(c => !c.intervalo) || null;
+  if (!slidesAtivos) pintarOcioso();
+}
+
+/* Sem slides, a área mostra a última senha em vez de uma tela vazia */
+function pintarOcioso(){
+  const c = ultimaVista;
+  const longa = c && String(c.senha).length > (temGuiche(c.guiche) ? 2 : 4) ? ' class="longa"' : '';
+  document.getElementById('areaSlides').innerHTML = !c
+    ? '<div id="marcaOcioso" class="inicio">Fique com sua senha na mão. O número será mostrado e falado aqui.</div>'
+    : `<div id="marcaOcioso" class="${c.tipo === 'prioridade' ? 'pri' : 'com'}">` +
+      `<div>Última senha<b${longa}>${c.senha}</b></div>` +
+      (temGuiche(c.guiche) ? `<div>Guichê<b${longa}>${numGuiche(c.guiche)}</b></div>` : '') + '</div>';
+}
+
+/* Maior tamanho em que o número cabe, em centésimos da largura (ver --u no CSS) */
+function tamanhoNumero(algarismos, comGuiche){
+  return comGuiche ? (algarismos > 3 ? 26 : 34.4) : (algarismos > 3 ? 38 : 40);
 }
 
 function processarFila(){
@@ -1233,30 +1241,35 @@ function processarFila(){
   anunciando = true;
   const c = filaAnuncios.shift();
 
+  const tela = document.getElementById('overlayChamada');
   const num = document.getElementById('ovNum');
-  const gui = document.getElementById('ovGui');
-  const tag = document.getElementById('ovTag');
-  const rot = document.querySelector('#overlayChamada .rot');
+  const rot = document.getElementById('ovRot');
+  const comGuiche = !c.intervalo && temGuiche(c.guiche);
+  const pri = !c.intervalo && c.tipo === 'prioridade';
   let duracao = 7000;
 
+  tela.classList.toggle('comGuiche', comGuiche);
+  tela.classList.toggle('comMsg', Boolean(c.intervalo));
+  document.getElementById('ovSenha').className = pri ? 'pri' : 'com';
+  document.getElementById('ovGuiche').classList.toggle('oculto', !comGuiche);
+  document.getElementById('ovMsg').classList.toggle('oculto', !c.intervalo);
+
   if (c.intervalo){
+    const algarismos = String(c.de).length + String(c.ate).length;
     rot.textContent = 'Senhas';
-    tag.textContent = '';
-    num.textContent = c.de + ' – ' + c.ate;
-    num.style.fontSize = '15vw';                 // intervalo tem mais dígitos
-    gui.textContent = c.msg || 'Dirijam-se à sala de atendimento';
-    gui.style.fontSize = '3.4vw';
+    num.innerHTML = '<span></span><small>a</small><span></span>';
+    num.firstChild.textContent = c.de;
+    num.lastChild.textContent = c.ate;
+    tela.style.setProperty('--n', algarismos > 6 ? 16 : algarismos > 4 ? 21 : 26);
+    const msg = document.getElementById('ovMsg');
+    msg.textContent = c.msg || 'Dirijam-se à sala de atendimento';
+    msg.classList.toggle('longa', msg.textContent.length > 38);
     duracao = 11000;                             // fica mais tempo na tela
   } else {
-    rot.textContent = 'Senha';
-    const pri = c.tipo === 'prioridade';
-    tag.textContent = pri ? 'PRIORIDADE' : '';
-    tag.style.color = 'var(--ambar)';
+    rot.textContent = pri ? 'Senha prioritária' : 'Senha';
     num.textContent = c.senha;
-    // sem guichê: o número ocupa mais espaço, já que não há linha abaixo
-    num.style.fontSize = temGuiche(c.guiche) ? '22vw' : '26vw';
-    gui.textContent = temGuiche(c.guiche) ? 'Guichê ' + numGuiche(c.guiche) : '';
-    gui.style.fontSize = '5vw';
+    tela.style.setProperty('--n', tamanhoNumero(String(c.senha).length, comGuiche));
+    document.getElementById('ovGui').textContent = comGuiche ? numGuiche(c.guiche) : '';
   }
   document.getElementById('overlayChamada').classList.remove('oculto');
 
@@ -1328,7 +1341,7 @@ async function testarVoz(){
       st.style.color = 'var(--verde)';
       return;
     }catch(e){
-      st.textContent = `⚠️ a voz "${nome ? nome.textContent : ''}" não respondeu — escolha outra. ` +
+      st.textContent = `a voz "${nome ? nome.textContent : ''}" não respondeu — escolha outra. ` +
                        'Por ora será usada a voz do computador.';
       st.style.color = 'var(--ambar)';
     }
@@ -1491,7 +1504,7 @@ function pintarStatusVoz(){
       const h = estadoVoz.desde
         ? new Date(estadoVoz.desde).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'})
         : '';
-      el.innerHTML = `⚠️ <b>Voz da internet fora do ar</b>${h ? ` desde ${h}` : ''} — ` +
+      el.innerHTML = `<b>Voz da internet fora do ar</b>${h ? ` desde ${h}` : ''} — ` +
         'o anúncio está saindo com a voz do computador, que ignora a escolha acima.' +
         (estadoVoz.erro ? `<br><span style="opacity:.75">Motivo: ${estadoVoz.erro}</span>` : '') +
         (estadoVoz.versao ? `<br><span style="opacity:.6">serviço de voz v${estadoVoz.versao}</span>` : '');
@@ -1531,7 +1544,7 @@ async function reconectarVoz(silencioso){
     voltou = true;
   }catch(e){ motivo = String(e.message || e); }
 
-  if (btn){ btn.disabled = false; btn.textContent = '🔄 Reconectar voz'; }
+  if (btn){ btn.disabled = false; btn.textContent = 'Reconectar voz'; }
   marcarFonteVoz(voltou ? 'ok' : 'reserva', motivo);
   return voltou;
 }
@@ -1871,7 +1884,8 @@ rngZoom.addEventListener('change', async ev => {
 
 /* ---- Barra de controle escondida ---- */
 let timerBarra = null;
-document.getElementById('telaPainel').addEventListener('mousemove', () => {
+// 'pointerdown' cobre tablet e tela de toque, que não têm mouse
+for (const ev of ['mousemove', 'pointerdown']) document.getElementById('telaPainel').addEventListener(ev, () => {
   const b = document.getElementById('barraPainel');
   b.classList.add('visivel');
   clearTimeout(timerBarra);
@@ -1922,7 +1936,7 @@ async function carregarSlidesSalvos(apenasContar){
 }
 function atualizarRotuloSlides(){
   const b = document.getElementById('btnSlides');
-  if (b && !slidesAtivos) b.textContent = slides.length ? `▶ Iniciar slides (${slides.length})` : '▶ Iniciar slides';
+  if (b && !slidesAtivos) b.textContent = slides.length ? `Iniciar slides (${slides.length})` : 'Iniciar slides';
   const inf = document.getElementById('infoSlidesSalvos');
   if (inf) inf.textContent = slides.length ? `${slides.length} slides salvos` : 'nenhum slide salvo';
   desenharPrevia();   // mantém a prévia do zoom em dia
@@ -1935,7 +1949,7 @@ async function limparSlides(){
   localStorage.removeItem('slidesAuto');
   document.getElementById('chkAuto').checked = false;
   atualizarRotuloSlides();
-  document.getElementById('areaSlides').innerHTML = '<div id="marcaOcioso">Aguardando chamadas…</div>';
+  pintarOcioso();
 }
 
 document.getElementById('arqSlides').addEventListener('change', async ev => {
@@ -1970,13 +1984,13 @@ document.getElementById('arqSlides').addEventListener('change', async ev => {
 function alternarSlides(){
   if (slidesAtivos){
     slidesAtivos = false; clearInterval(timerSlides);
-    document.getElementById('btnSlides').textContent = '▶ Iniciar slides' + (slides.length ? ` (${slides.length})` : '');
-    document.getElementById('areaSlides').innerHTML = '<div id="marcaOcioso">Aguardando chamadas…</div>';
+    document.getElementById('btnSlides').textContent = 'Iniciar slides' + (slides.length ? ` (${slides.length})` : '');
+    pintarOcioso();
     return;
   }
   if (!slides.length) return;
   slidesAtivos = true;
-  document.getElementById('btnSlides').textContent = '⏸ Parar slides';
+  document.getElementById('btnSlides').textContent = 'Parar slides';
   mostrarSlide();
   timerSlides = setInterval(() => { idxSlide = (idxSlide + 1) % slides.length; mostrarSlide(); },
     Number(document.getElementById('selIntervalo').value) * 1000);
@@ -2033,7 +2047,7 @@ async function atualizarAdmin(){
       `${Math.max(e.comum - L.baseComum, 0)} de ${L.maxComum - L.baseComum} chamadas`;
     document.getElementById('rotPri').textContent =
       temPri ? `Prioridade (1–${L.maxPrioridade})` : 'Prioridade';
-    document.getElementById('rotCom').textContent =
+    document.getElementById('rotComum').textContent =
       `Comum (${L.baseComum + 1}–${L.maxComum})`;
 
     // formulário de faixas com os valores em vigor
@@ -2042,7 +2056,7 @@ async function atualizarAdmin(){
     document.getElementById('numTotal').value = L.maxComum;
     alternarPri();
 
-    document.getElementById('pinCampo').classList.toggle('oculto', !pinNecessario);
+    document.getElementById('caixaPin').classList.toggle('oculto', !pinNecessario);
     if (!sitesEditados) montarEditorSites(e.config.sites || []);   // não descarta edição em andamento
     carregarRelatorio();
   }catch(err){
@@ -2228,14 +2242,16 @@ function previewFaixas(){
   const qtd = Number(document.getElementById('numQtdPri').value) || 0;
   const total = Number(document.getElementById('numTotal').value) || 0;
   const alvo = document.getElementById('resumoFaixas');
-  if (!total){ alvo.textContent = 'Informe o total de senhas.'; return; }
+  if (!total){ alvo.innerHTML = '<span class="erro">Informe o total de senhas.</span>'; return; }
   if (ativa && (qtd < 1 || qtd >= total)){
-    alvo.innerHTML = '<span style="color:var(--vermelho)">A quantidade de prioritárias precisa ser menor que o total.</span>';
+    alvo.innerHTML = '<span class="erro">A quantidade de prioritárias precisa ser menor que o total.</span>';
     return;
   }
+  // a largura mostra a proporção, com um mínimo para o texto caber
   alvo.innerHTML = ativa
-    ? `Prioritárias: <b>1 a ${qtd}</b><br>Comuns: <b>${qtd + 1} a ${total}</b>`
-    : `Sem fila prioritária<br>Todas as senhas: <b>1 a ${total}</b>`;
+    ? `<span class="pri" style="flex:0 0 ${Math.min(65, qtd / total * 100)}%;min-width:max-content">1 a ${qtd}</span>` +
+      `<span class="com">${qtd + 1} a ${total}</span>`
+    : `<span class="com">1 a ${total}</span>`;
 }
 ['numQtdPri','numTotal'].forEach(id =>
   document.getElementById(id).addEventListener('input', previewFaixas));
@@ -2272,22 +2288,21 @@ async function salvarFaixas(){
 }
 
 async function resetar(){
-  if (!confirm('Reiniciar o ciclo? A prioridade volta para a senha 1 e a comum para a 21.')) return;
+  if (!confirm('Recomeçar a contagem? As duas filas voltam à primeira senha.')) return;
   const msg = document.getElementById('msgAdmin');
   msg.style.color = '';
   try{
     const pin = pinNecessario ? document.getElementById('pinCampo').value : undefined;
     const r = await api('POST', { acao: 'reset', pin });
     if (r.erro){ msg.style.color = 'var(--vermelho)'; msg.textContent = r.erro; }
-    else { msg.style.color = 'var(--verde)'; msg.textContent = 'Ciclo reiniciado.'; atualizarAdmin(); }
+    else { msg.style.color = 'var(--verde)'; msg.textContent = 'Contagem recomeçada.'; atualizarAdmin(); }
   }catch(err){ msg.style.color = 'var(--vermelho)'; msg.textContent = 'Falha de conexão.'; }
 }
 
 /* ---- Rota inicial por hash ---- */
 (function(){
   const h = location.hash.replace('#','');
-  if ((h === 'atendente' || h === 'trabalho') && !guiche){ destinoAposGuiche = h; irPara('guiche'); }
-  else if (telas.includes(h)) irPara(h);
+  if (h === 'atendente' || telas.includes(h)) irPara(h);
 })();
 if ('speechSynthesis' in window) speechSynthesis.getVoices();
 </script>

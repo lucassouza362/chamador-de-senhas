@@ -34,6 +34,18 @@ http.createServer((req, res) => {
           hist.unshift(c);
           return res.end(JSON.stringify({ ok: true, chamada: c, proxima: j.mover ? j.senha + 1 : null }));
         }
+        if (j.acao === 'intervalo') {
+          const c = { id: ++seq, intervalo: true, de: j.de, ate: j.ate, msg: j.msg, guiche: j.guiche, ts: Date.now() };
+          hist.unshift(c);
+          return res.end(JSON.stringify({ ok: true, chamada: c }));
+        }
+        if (j.acao === 'repetir') {
+          const ultima = hist.find(c => String(c.guiche) === String(j.guiche));
+          if (!ultima) return res.end(JSON.stringify({ ok: false, erro: 'Nenhuma chamada para repetir' }));
+          const c = { ...ultima, id: ++seq, ts: Date.now() };
+          hist.unshift(c);
+          return res.end(JSON.stringify({ ok: true, chamada: c }));
+        }
         if (j.acao === 'sites') sites = j.sites;   // a validação real é testada em api-sites.mjs
         if (j.acao === 'reset') { pri = 0; comum = 20; hist = []; }
         return res.end(JSON.stringify({ ok: true }));
