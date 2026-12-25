@@ -51,6 +51,7 @@ js/voz.js         voz da internet e voz do computador
 js/slides.js      imagens, PDF e zoom
 js/ajustes.js     tela "Som, voz e slides"
 js/admin.js       tela "Preparar a missão": sites, faixas e relatório
+js/conferencia.js conferência antes de abrir: internet, voz, som e slides
 js/inicio.js      abre a tela pedida no endereço
 api/estado.js     fila, histórico, configuração, relatório
 api/voz.js        geração de voz

@@ -8,7 +8,8 @@ import path from 'path';
 import { spawn } from 'child_process';
 
 const RAIZ = path.resolve(import.meta.dirname, '..');
-const [PORTA, P_REDIS, P_PONTE] = [8098, 6399, 6398];
+// PORTA permite rodar grupos de teste ao mesmo tempo, cada um com o seu Redis
+const PORTA = Number(process.env.PORTA) || 8098, P_REDIS = PORTA + 1000, P_PONTE = PORTA + 2000;
 export const URL_BASE = 'http://localhost:' + PORTA;
 export const pausa = ms => new Promise(r => setTimeout(r, ms));
 

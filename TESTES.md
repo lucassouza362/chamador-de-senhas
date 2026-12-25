@@ -46,9 +46,13 @@ atendimento · barra de chamada dentro da área visível · formulário preserva
 opções sem sair do site · trava contra toque duplo · barra recolhível · barra visível com o teclado aberto · anúncios no projetor (com e sem guichê, intervalo) ·
 ausência de erros de JavaScript.
 
+`correcoes.mjs` cobre também a conferência antes de abrir: tudo certo, voz fora, sem internet, slide
+estragado, som próprio ausente e senha chamada no meio do teste. Para rodar só um grupo:
+`node testes/correcoes.mjs conferencia`. Com `PORTA=8110` na frente, dois grupos rodam ao mesmo tempo.
+
 ## O que o teste NÃO cobre (verifique à mão)
 
-- **Voz e som.** Precisam de áudio real. Teste em Som, voz e slides → Testar (som + voz).
+- **Voz e som.** Precisam de áudio real. No computador do projetor, use Conferir antes de abrir.
 - **O Upstash em si.** `api-fila.mjs` testa a concorrência num Redis local, não no serviço.
 - **Slides em PDF.** Dependem do pdf.js via CDN.
 - **Sites reais.** Alguns recusam abrir dentro do sistema. Use o botão Testar em Preparar a missão.

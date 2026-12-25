@@ -182,6 +182,24 @@ h1{font-size:1.9rem;line-height:1.15;font-weight:900;letter-spacing:-.01em}
 #barraPainel button{padding:0 16px}
 #barraPainel .sep{flex:1}
 
+/* ---------- Conferência antes de abrir ---------- */
+#conferencia{border:0;color:var(--texto);background:var(--bg);width:100%;height:100%;max-width:none;max-height:none;
+  line-height:1.35;overflow-y:auto}
+#conferencia > div{max-width:760px;margin:0 auto;padding:28px 20px 40px}
+#resumoConf{margin:8px 0 20px;font-size:1.3rem;font-weight:700}
+#conferencia section{border-top:2px solid var(--borda);padding:16px 0;display:grid;grid-template-columns:1fr auto;gap:4px 16px;align-items:baseline}
+#conferencia h2{font-size:1.4rem;font-weight:900}
+#conferencia section b{font-size:1.15rem}
+#conferencia section p,#perguntaSom{grid-column:1/-1}
+#conferencia section p{font-size:1.1rem}
+#conferencia section p:empty{display:none}
+#perguntaSom{padding-top:10px}
+#conferencia [data-estado=ok] b{color:var(--verde)}
+#conferencia [data-estado=atencao] b,#conferencia [data-estado=confirmar] b{color:var(--ambar)}
+#conferencia [data-estado=falha] b{color:var(--vermelho)}
+#conferencia [data-estado=indo] b{color:var(--suave)}
+#acoesConf{border-top:2px solid var(--borda);padding-top:20px}
+
 /* ---------- Preparar a missão e ajustes do projetor ---------- */
 #telaConfig,#telaAdmin{max-width:1040px;margin:0 auto;padding:24px 20px 56px}
 #telaConfig h1,#telaAdmin h1{font-size:clamp(1.9rem,5vw,2.75rem);margin:4px 0 12px}

@@ -83,13 +83,14 @@ function urlVoz(texto){
 }
 
 // baixa um trecho, ou reaproveita o que já foi baixado; desiste depois do limite
-async function baixarVoz(texto, limite){
+// novo = true gera de novo, sem usar nada guardado: é o que prova que o serviço está de pé
+async function baixarVoz(texto, limite, novo){
   const chave = texto + '|' + vozInternetId() + '|' + velocidadeVoz() + '|' + tomVoz();
-  if (cacheVoz.has(chave)) return cacheVoz.get(chave);
+  if (!novo && cacheVoz.has(chave)) return cacheVoz.get(chave);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), limite);
   try{
-    const r = await fetch(urlVoz(texto), { signal: ctrl.signal });
+    const r = await fetch(urlVoz(texto) + (novo ? '&novo=' + Date.now() : ''), { signal: ctrl.signal });
     if (!r.ok){
       let det = 'serviço indisponível';
       try{ const j = await r.json(); if (j.erro) det = j.erro; }catch(e2){}
@@ -106,7 +107,16 @@ async function baixarVoz(texto, limite){
   }finally{ clearTimeout(timer); }
 }
 
+// interrompe a fala em curso (a conferência para quando chega uma senha de verdade)
+let turnoFala = 0, audioVoz = null;
+function calarVoz(){
+  turnoFala++;
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  if (audioVoz){ audioVoz.pause(); audioVoz.onerror(); }
+}
+
 async function falarPelaInternet(partes, limite = 20000){
+  const turno = turnoFala;
   const lista = Array.isArray(partes) ? partes : [partes];
   // baixa (ou reaproveita) cada trecho antes de tocar, para não haver corte no meio
   const urls = await Promise.all(lista.map(t => baixarVoz(t, limite)));
@@ -114,13 +124,14 @@ async function falarPelaInternet(partes, limite = 20000){
   ligarKeepAlive();                 // garante o canal aberto
   for (let i = 0; i < urls.length; i++){
     if (i === 0) await pausa(esperaBluetooth());   // deixa a caixa engatar antes da 1ª palavra
+    if (turno !== turnoFala) return;
     await new Promise((resolve, reject) => {
-      const a = new Audio(urls[i]);
+      const a = audioVoz = new Audio(urls[i]);
       a.volume = volumeSom();
       a.onended = resolve;
       a.onerror = () => reject(new Error('falha ao tocar'));
       a.play().catch(reject);
-    });
+    }).finally(() => { audioVoz = null; });
   }
 }
 
@@ -128,8 +139,10 @@ async function falarPelaInternet(partes, limite = 20000){
 async function falarPeloNavegador(partes){
   if (!('speechSynthesis' in window)) return;
   const texto = Array.isArray(partes) ? partes.join(' ') : partes;
+  const turno = turnoFala;
   ligarKeepAlive();
   await pausa(esperaBluetooth());
+  if (turno !== turnoFala) return;
   const u = new SpeechSynthesisUtterance(texto);
   u.lang = 'pt-BR'; u.rate = velocidadeVoz(); u.pitch = tomVoz(); u.volume = volumeSom();
   const voz = vozEscolhida();
@@ -140,11 +153,12 @@ async function falarPeloNavegador(partes){
   await Promise.race([fim, pausa(2000 + texto.length * 90)]);
 }
 
+const LIMITE_VOZ = 6000;   // num anúncio, passou disso sai com a voz do computador
 async function dizer(partes){
   if (vozInternetAtiva()){
     try{
       // num anúncio não dá para esperar muito; menos ainda se o serviço já vinha falhando
-      await falarPelaInternet(partes, estadoVoz.fonte === 'reserva' ? 2500 : 6000);
+      await falarPelaInternet(partes, estadoVoz.fonte === 'reserva' ? 2500 : LIMITE_VOZ);
       if (estadoVoz.fonte !== 'ok') marcarFonteVoz('ok');   // voltou sozinha
       return;
     }catch(e){

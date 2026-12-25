@@ -24,6 +24,7 @@ function irPara(t){
   }
   telaAtual = t;
   fecharFolha();
+  fecharConferencia();
   clearInterval(pollAtend); pollAtend = null;
   telas.forEach(x => document.getElementById('tela' + x[0].toUpperCase() + x.slice(1)).classList.add('oculto'));
   document.getElementById('tela' + t[0].toUpperCase() + t.slice(1)).classList.remove('oculto');

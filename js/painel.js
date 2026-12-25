@@ -155,6 +155,7 @@ function tamanhoNumero(algarismos, comGuiche){
 
 async function processarFila(){
   if (anunciando || filaAnuncios.length === 0) return;
+  fecharConferencia();   // senha de verdade tem prioridade sobre o teste
   anunciando = true;
   const turno = turnoPainel;
   const c = filaAnuncios.shift();
