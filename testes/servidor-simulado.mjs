@@ -8,7 +8,7 @@ const RAIZ = path.resolve(import.meta.dirname, '..');
 const PORTA = 8099;
 
 // estado em memória, no mesmo formato que a API real devolve
-let pri = 0, comum = 20, hist = [], seq = 0;
+let pri = 0, comum = 20, hist = [], seq = 0, sites = [];
 const LIM = { maxPrioridade: 20, baseComum: 20, maxComum: 150 };
 
 http.createServer((req, res) => {
@@ -34,6 +34,7 @@ http.createServer((req, res) => {
           hist.unshift(c);
           return res.end(JSON.stringify({ ok: true, chamada: c, proxima: j.mover ? j.senha + 1 : null }));
         }
+        if (j.acao === 'sites') sites = j.sites;   // a validação real é testada em api-sites.mjs
         if (j.acao === 'reset') { pri = 0; comum = 20; hist = []; }
         return res.end(JSON.stringify({ ok: true }));
       });
@@ -41,7 +42,7 @@ http.createServer((req, res) => {
     }
     return res.end(JSON.stringify({
       prioridade: pri, comum, historico: hist,
-      config: { zoom: 100, prioridadeAtiva: true, qtdPrioridade: 20, totalSenhas: 150 },
+      config: { zoom: 100, prioridadeAtiva: true, qtdPrioridade: 20, totalSenhas: 150, sites },
       pinNecessario: false, limites: LIM,
     }));
   }
@@ -50,7 +51,7 @@ http.createServer((req, res) => {
   if (u.pathname === '/api/voz') { res.statusCode = 503; return res.end('{"erro":"offline no teste"}'); }
 
   // formulário falso, para testar o modo atendimento
-  if (u.pathname === '/form-teste') {
+  if (u.pathname.startsWith('/form-teste')) {
     res.setHeader('Content-Type', 'text/html');
     return res.end('<!doctype html><meta name=viewport content="width=device-width,initial-scale=1">'
       + '<body style="font-family:system-ui;padding:16px"><h2>Formulário de teste</h2>'

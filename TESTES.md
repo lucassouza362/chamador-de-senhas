@@ -12,9 +12,10 @@ Em dois terminais, ou com `&`:
 npm install playwright && npx playwright install chromium   # só na primeira vez
 node testes/servidor-simulado.mjs &
 node testes/fluxo.mjs
+node testes/api-sites.mjs      # cadastro de sites na API; não precisa do servidor
 ```
 
-Saída esperada: nove linhas começando com `✓`. Qualquer `✗` interrompe a publicação.
+Saída esperada: todas as linhas começando com `✓`. Qualquer `✗` interrompe a publicação.
 
 O `servidor-simulado.mjs` substitui a Vercel e o Redis: guarda o estado em memória, serve
 o `index.html` e oferece um formulário falso em `/form-teste` para o modo atendimento.
@@ -29,7 +30,8 @@ CHROMIUM_PATH=/caminho/para/chromium node testes/fluxo.mjs
 
 ## O que o teste cobre
 
-Escolha de guichê · numeração correta da primeira senha · formulário embutido no modo
+Cadastro e teste dos sites em Administração · escolha e troca de site pelo atendente ·
+escolha de guichê · numeração correta da primeira senha · formulário embutido no modo
 atendimento · barra de chamada dentro da área visível · formulário preservado ao chamar ·
 barra recolhível · barra visível com o teclado aberto · ausência de erros de JavaScript.
 
@@ -39,6 +41,7 @@ barra recolhível · barra visível com o teclado aberto · ausência de erros d
 - **Concorrência de verdade.** O servidor simulado é sequencial. A atomicidade da
   numeração vem do `INCR` do Redis e só se comprova em produção.
 - **Slides em PDF.** Dependem do pdf.js via CDN.
+- **Sites reais.** Alguns recusam abrir dentro do sistema. Use o botão Testar em Administração.
 - **Projetor.** Tela cheia, zoom e legibilidade à distância.
 
 ## Testar a API isoladamente

@@ -47,6 +47,28 @@ async function registrar(redis, chamada) {
   await redis.ltrim(K.log, 0, 4999); // guarda as últimas 5000 chamadas
 }
 
+// Confere a lista de sites do modo atendimento. Devolve { sites } ou { erro }.
+const MAX_SITES = 12;
+function validarSites(lista) {
+  if (!Array.isArray(lista)) return { erro: 'Lista de sites inválida.' };
+  if (lista.length > MAX_SITES) return { erro: `Cadastre no máximo ${MAX_SITES} sites.` };
+  const sites = [];
+  for (const item of lista) {
+    const nome = String((item && item.nome) || '').trim().slice(0, 40);
+    const url = String((item && item.url) || '').trim();
+    if (!nome) return { erro: 'Dê um nome a cada site.' };
+    let u;
+    try { u = new URL(url); } catch { return { erro: `O endereço de "${nome}" é inválido.` }; }
+    // só https: o navegador bloqueia http dentro do sistema, e javascript: seria perigoso
+    if (u.protocol !== 'https:' || u.username || u.password || url.length > 2000) {
+      return { erro: `O endereço de "${nome}" precisa começar com https:// e não pode conter usuário e senha.` };
+    }
+    if (sites.some(s => s.url === url)) return { erro: `O endereço de "${nome}" está repetido.` };
+    sites.push({ nome, url });
+  }
+  return { sites };
+}
+
 function parseItem(x) {
   if (typeof x === 'string') {
     try { return JSON.parse(x); } catch { return null; }
@@ -82,6 +104,7 @@ export default async function handler(req, res) {
           prioridadeAtiva: L.prioridadeAtiva,
           qtdPrioridade: L.maxPrioridade,
           totalSenhas: L.maxComum,
+          sites: Array.isArray(config.sites) ? config.sites : [],
         },
         pinNecessario: Boolean(process.env.ADMIN_PIN),
         limites: { maxPrioridade: L.maxPrioridade, baseComum: L.baseComum, maxComum: L.maxComum },
@@ -230,6 +253,20 @@ export default async function handler(req, res) {
           redis.del(K.historico),
         ]);
         return res.status(200).json({ ok: true, limites: L });
+      }
+
+      // ---- Sites do modo atendimento (o atendente só escolhe entre estes) ----
+      if (acao === 'sites') {
+        const pinEnv = process.env.ADMIN_PIN;
+        if (pinEnv && String(body.pin || '') !== String(pinEnv)) {
+          return res.status(403).json({ erro: 'PIN incorreto' });
+        }
+        const v = validarSites(body.sites);
+        if (v.erro) return res.status(200).json({ ok: false, erro: v.erro });
+        const atual = parseItem(await redis.get(K.config)) || {};
+        atual.sites = v.sites;
+        await redis.set(K.config, JSON.stringify(atual));
+        return res.status(200).json({ ok: true, sites: v.sites });
       }
 
       // ---- Relatório: devolve o log completo para exportar em CSV ----

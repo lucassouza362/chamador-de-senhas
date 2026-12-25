@@ -39,12 +39,12 @@ milissegundo recebem números diferentes. Nunca mova essa lógica para o cliente
 | `chamador:historico` | últimas 30 chamadas, mais recente primeiro (exibição) |
 | `chamador:seq` | id incremental por chamada — é o que a fila de anúncios compara |
 | `chamador:log` | registro permanente para o CSV; **sobrevive ao reset** |
-| `chamador:config` | zoom dos slides e faixas de senha |
+| `chamador:config` | zoom dos slides, faixas de senha e sites do modo atendimento |
 
 ### Ações de `POST /api/estado`
 
 `chamar` · `especifica` · `intervalo` · `repetir` · `configSenhas` · `relatorio` ·
-`reset` · `limparLog` · `config`
+`reset` · `limparLog` · `config` · `sites`
 
 `GET /api/estado` devolve o estado inteiro (contadores, histórico, config, limites).
 
@@ -57,6 +57,14 @@ nunca repita essa aritmética em outro lugar.
 
 Salvar faixas **reinicia os contadores de propósito**: mudar a base da faixa comum com o
 contador no meio geraria números fora do intervalo.
+
+### Sites do modo atendimento
+
+O atendente **não digita endereços**: escolhe entre os sites cadastrados em Administração
+(ação `sites`, até 12, só `https://`, protegida por `ADMIN_PIN` se existir). A lista chega no
+`GET /api/estado`, em `config.sites`. O aparelho guarda a última lista recebida
+(`sitesAtendimento`, usada sem conexão) e o último site escolhido (`siteAtendimento`).
+Os endereços são públicos para quem tem o link do sistema.
 
 ### Telas (hash routing)
 
@@ -98,6 +106,8 @@ teclado do celular empurra a barra para fora da tela.
 
 **7. Chamar não pode recarregar o iframe.** Qualquer mudança no modo atendimento precisa
 preservar o `src` do `#frameForm`: o atendente perde o formulário preenchido se recarregar.
+Isso vale também quando a lista de sites muda no meio do atendimento: o site aberto só troca
+por ação do atendente (`abrirSite`).
 
 **8. Trava anti-duplo-clique.** `travarBotoes()` desabilita os botões por 2 s após cada
 chamada. Botão de chamada novo precisa entrar nessa lista, ou volta a pular senhas.
@@ -117,7 +127,8 @@ antiga. `Ctrl+Shift+R` resolve. Considere isso antes de concluir que a correçã
   quem não é desenvolvedor e implantável por upload de arquivo no GitHub. Não introduza
   React, bundler ou TypeScript sem conversar.
 - **Configuração por aparelho vs. compartilhada.** Som, voz, slides e Bluetooth ficam em
-  `localStorage`/IndexedDB do aparelho. Faixas de senha e zoom ficam no Redis. Antes de
+  `localStorage`/IndexedDB do aparelho. Faixas de senha, zoom e sites do
+  modo atendimento ficam no Redis. Antes de
   adicionar um ajuste, decida em qual grupo ele entra.
 - **Degradação graciosa.** Toda falha de rede tem caminho alternativo: voz da internet cai
   para a voz do navegador, o painel mantém o último histórico conhecido, o atendente vê
@@ -144,7 +155,7 @@ Variáveis de ambiente:
 | --- | --- |
 | `KV_REST_API_URL` / `KV_REST_API_TOKEN` | criadas pela integração Upstash da Vercel |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | nomes alternativos, também aceitos |
-| `ADMIN_PIN` | opcional; se definida, exige PIN para reset e configuração de faixas |
+| `ADMIN_PIN` | opcional; se definida, exige PIN para reset, faixas, sites e apagar relatório |
 
 Sem `ADMIN_PIN` o sistema funciona normalmente e o reset não pede PIN.
 
