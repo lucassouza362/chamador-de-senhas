@@ -30,18 +30,19 @@ CHROMIUM_PATH=/caminho/para/chromium node testes/fluxo.mjs
 
 ## O que o teste cobre
 
-Cadastro e teste dos sites em Administração · escolha e troca de site pelo atendente ·
+Cadastro e teste dos sites em Preparar a missão · escolha e troca de site pelo atendente ·
 escolha de guichê · numeração correta da primeira senha · formulário embutido no modo
 atendimento · barra de chamada dentro da área visível · formulário preservado ao chamar ·
-barra recolhível · barra visível com o teclado aberto · ausência de erros de JavaScript.
+opções sem sair do site · trava contra toque duplo · barra recolhível · barra visível com o teclado aberto · anúncios no projetor (com e sem guichê, intervalo) ·
+ausência de erros de JavaScript.
 
 ## O que o teste NÃO cobre (verifique à mão)
 
-- **Voz e som.** Precisam de áudio real. Teste em Configurações → Testar (som + voz).
+- **Voz e som.** Precisam de áudio real. Teste em Som, voz e slides → Testar (som + voz).
 - **Concorrência de verdade.** O servidor simulado é sequencial. A atomicidade da
   numeração vem do `INCR` do Redis e só se comprova em produção.
 - **Slides em PDF.** Dependem do pdf.js via CDN.
-- **Sites reais.** Alguns recusam abrir dentro do sistema. Use o botão Testar em Administração.
+- **Sites reais.** Alguns recusam abrir dentro do sistema. Use o botão Testar em Preparar a missão.
 - **Projetor.** Tela cheia, zoom e legibilidade à distância.
 
 ## Testar a API isoladamente
