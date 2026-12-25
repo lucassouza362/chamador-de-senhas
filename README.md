@@ -40,12 +40,26 @@ Depois de mudar dependências, faça Redeploy **sem** o build cache.
 ## Estrutura
 
 ```
-index.html      todas as telas
-api/estado.js   fila, histórico, configuração, relatório
-api/voz.js      geração de voz
-CLAUDE.md       contexto de arquitetura e armadilhas conhecidas
-TESTES.md       como testar antes de publicar
+index.html        só as telas
+css/estilo.css    cores e aparência
+js/base.js        navegação, guichê e conversa com o servidor
+js/atendente.js   chamar, repetir, senha específica e intervalo
+js/trabalho.js    tela de atendimento: site aberto e barra de chamada
+js/painel.js      projetor: fila de anúncios e últimas senhas
+js/som.js         sons de aviso, volume e caixa Bluetooth
+js/voz.js         voz da internet e voz do computador
+js/slides.js      imagens, PDF e zoom
+js/ajustes.js     tela "Som, voz e slides"
+js/admin.js       tela "Preparar a missão": sites, faixas e relatório
+js/inicio.js      abre a tela pedida no endereço
+api/estado.js     fila, histórico, configuração, relatório
+api/voz.js        geração de voz
+CLAUDE.md         contexto de arquitetura e armadilhas conhecidas
+TESTES.md         como testar antes de publicar
 ```
+
+Para editar pelo site do GitHub: um arquivo só, use o lápis. Vários de uma vez, use **Add file →
+Upload files** e arraste as pastas `js` e `css` junto com o que mudou, para tudo ir no mesmo commit.
 
 ## Antes de contribuir
 

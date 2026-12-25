@@ -7,19 +7,34 @@ testadas atrapalham atendimento ao público — veja "Antes de mudar qualquer co
 
 ## Stack
 
-- **Frontend:** um único `index.html`, sem build, sem framework, sem dependências de runtime
-  além de pdf.js (via CDN) para renderizar slides em PDF.
+- **Frontend:** HTML, CSS e JavaScript comuns, sem build, sem framework. A única dependência é o
+  pdf.js (via CDN), baixado só quando alguém escolhe um PDF de slides.
 - **Backend:** duas funções serverless em `api/`, ESM, na Vercel.
 - **Estado:** Upstash Redis (integração da Vercel). Única fonte de verdade compartilhada.
 - **Voz:** vozes neurais da Microsoft via `msedge-tts`, geradas no servidor.
 
 ```
-index.html        todas as telas (SPA por hash, sem roteador)
+index.html        só as telas
+css/estilo.css    cores e aparência
+js/base.js        navegação, guichê e conversa com o servidor
+js/atendente.js   chamar, repetir, senha específica e intervalo
+js/trabalho.js    tela de atendimento: site aberto e barra de chamada
+js/painel.js      projetor: fila de anúncios e últimas senhas
+js/som.js         sons de aviso, volume e caixa Bluetooth
+js/voz.js         voz da internet e voz do computador
+js/slides.js      imagens, PDF e zoom
+js/ajustes.js     tela "Som, voz e slides"
+js/admin.js       tela "Preparar a missão": sites, faixas e relatório
+js/inicio.js      abre a tela pedida no endereço
 fontes/           Overpass (licença OFL), servida pelo próprio site
 api/estado.js     fila de senhas, histórico, configuração, relatório
 api/voz.js        geração de áudio (text-to-speech)
 package.json      3 dependências
 ```
+
+Os arquivos de `js/` são scripts comuns, não módulos: dividem as mesmas variáveis e funções, e os
+`onclick` do HTML dependem disso. Não repita um nome global em dois arquivos. Arquivo novo entra
+no fim do `index.html`, antes de `inicio.js`, que é sempre o último.
 
 ## Arquitetura em uma passada
 
@@ -147,7 +162,8 @@ antiga. `Ctrl+Shift+R` resolve. Considere isso antes de concluir que a correçã
 - **Interface e comentários em português.** Nomes de variáveis em português
   (`chamar`, `faixas`, `temGuiche`). Mantenha — a equipe que opera lê o código eventualmente.
 - **Sem framework e sem build.** Foi deliberado: a ferramenta precisa ser editável por
-  quem não é desenvolvedor e implantável por upload de arquivo no GitHub. Não introduza
+  quem não é desenvolvedor e implantável por upload de arquivo no GitHub. Mudou mais de um arquivo? Envie todos no mesmo
+  commit, senão o site fica alguns minutos com partes de versões diferentes. Não introduza
   React, bundler ou TypeScript sem conversar.
 - **Configuração por aparelho vs. compartilhada.** Som, voz, slides e Bluetooth ficam em
   `localStorage`/IndexedDB do aparelho. Faixas de senha, zoom e sites do
@@ -159,7 +175,7 @@ antiga. `Ctrl+Shift+R` resolve. Considere isso antes de concluir que a correçã
 
 ## Antes de mudar qualquer coisa
 
-1. **Rodar o teste local.** Não há CI. O padrão que funciona é um servidor Node simulando
+1. **Rodar o teste local.** O padrão que funciona é um servidor Node simulando
    `/api/estado` + Playwright em viewport de celular (390×844). Esse método pegou bugs reais
    de layout e de fluxo. Veja `TESTES.md`.
 2. **Testar em viewport de celular**, não só desktop: a maior parte do uso é em celular.

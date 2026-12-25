@@ -54,14 +54,35 @@ async function limparSlides(){
   pintarOcioso();
 }
 
+// só o projetor usa PDF: o leitor é baixado na hora em que um arquivo é escolhido
+const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+let leitorPdf = null;
+function carregarLeitorPdf(){
+  leitorPdf ??= new Promise((ok, erro) => {
+    const s = document.createElement('script');
+    s.src = PDFJS + 'pdf.min.js';
+    s.onload = () => { pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; ok(); };
+    s.onerror = () => { s.remove(); leitorPdf = null; erro(new Error('leitor de PDF')); };   // falha não fica guardada
+    document.head.appendChild(s);
+  });
+  return leitorPdf;
+}
+
 document.getElementById('arqSlides').addEventListener('change', async ev => {
+  const arquivos = [...ev.target.files];
+  if (arquivos.some(f => f.type === 'application/pdf')){
+    try{ await carregarLeitorPdf(); }
+    catch(e){
+      alert('Não foi possível baixar o leitor de PDF. Confira a internet e escolha o arquivo de novo.');
+      ev.target.value = '';
+      return;                           // os slides que já estavam salvos continuam
+    }
+  }
   slides = []; idxSlide = 0;
-  for (const f of ev.target.files){
+  for (const f of arquivos){
     if (f.type === 'application/pdf'){
       try{
         const buf = await f.arrayBuffer();
-        pdfjsLib.GlobalWorkerOptions.workerSrc =
-          'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
         const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
         for (let p = 1; p <= pdf.numPages; p++){
           const pag = await pdf.getPage(p);

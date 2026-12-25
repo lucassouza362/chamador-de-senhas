@@ -4,7 +4,20 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Chamador de Senhas</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+  // com internet ruim, um dos arquivos pode não chegar: avisa em vez de deixar botões sem resposta
+  addEventListener('error', ev => {
+    const arq = ev.target.src || ev.target.href || '';
+    if (!arq.startsWith(location.origin + '/js/') && !arq.startsWith(location.origin + '/css/')) return;
+    if (document.getElementById('falhaCarga')) return;
+    const a = document.createElement('button');
+    a.id = 'falhaCarga';
+    a.textContent = 'Parte do sistema não carregou. Toque para tentar de novo.';
+    a.style.cssText = 'position:fixed;inset:0 0 auto;z-index:99;width:100%;padding:18px;border:0;background:#a3231b;color:#fff;font:700 18px sans-serif';
+    a.onclick = () => location.reload();
+    document.documentElement.appendChild(a);
+  }, true);
+</script>
 <link rel="stylesheet" href="css/estilo.css">
 </head>
 <body>

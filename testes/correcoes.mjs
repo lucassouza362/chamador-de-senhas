@@ -1,7 +1,7 @@
 // Situações que já deram problema em uso: rede caindo, voz lenta, som bloqueado,
 // atendentes sem guichê.  Usa a API e o Redis de verdade.
 //   node testes/correcoes.mjs            (precisa do redis-server e do Playwright)
-//   node testes/correcoes.mjs projetor   só um grupo: atendente, projetor ou relatorio
+//   node testes/correcoes.mjs projetor   só um grupo: atendente, projetor, arquivos ou relatorio
 import { chromium } from 'playwright';
 import { acao, estado, zerar, ctl, pausa, URL_BASE as U, fechar } from './servidor-real.mjs';
 
@@ -142,6 +142,26 @@ ok((await telas(p))[0] === '21', 'começando pela mais antiga');
 await p.evaluate(() => { irPara('home'); irPara('painel'); });
 await pausa(300);
 ok(await p.isHidden('#overlayChamada'), 'Sair e voltar ao painel não deixa anúncio antigo na tela');
+}
+
+// --- arquivos que não chegam --------------------------------------------------
+if (grupo('arquivos')){
+await novo();
+p = await pagina();
+await p.goto(U + '/');
+ok(await p.locator('#falhaCarga').count() === 0, 'Com tudo carregado, não há aviso');
+await p.route('**/js/painel.js', r => r.abort());
+await p.reload();
+ok(await p.isVisible('#falhaCarga'), 'Se um arquivo do sistema não chegar, a tela avisa');
+await p.unroute('**/js/painel.js');
+await Promise.all([p.waitForEvent('load'), p.click('#falhaCarga')]);
+ok(await p.locator('#falhaCarga').count() === 0, 'e tocar no aviso carrega de novo');
+erros.length = 0;                       // os erros da carga incompleta eram esperados
+await p.evaluate(() => { slides = ['data:,antigo']; irPara('config'); });
+await p.setInputFiles('#arqSlides', { name: 'a.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+for (let i = 0; i < 30 && !p.dialogo; i++) await pausa(100);
+ok((p.dialogo || '').includes('leitor de PDF') && await p.evaluate(() => slides.length) === 1,
+   'Sem o leitor de PDF, avisa e mantém os slides que já existiam');
 }
 
 // --- relatório ---------------------------------------------------------------
