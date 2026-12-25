@@ -1,45 +1,59 @@
-# Chamador de Senhas — Deploy na Vercel
+# Chamador de Senhas
 
-Sistema de chamada de senhas com dois níveis (Prioridade e Comum), painel para
-projetor com voz e slides em loop, e painel limitado para atendentes.
+Chamada de senhas para atendimento presencial: o projetor da sala de espera mostra e
+anuncia a senha em voz alta, e os atendentes chamam pelo celular ou computador.
+
+Em uso no Programa Aqui é Brasil (OIM).
+
+## O que faz
+
+- **Duas filas** — prioritária e comum — com faixas configuráveis (padrão: 1–20 e 21–150).
+- **Anúncio por voz** com vozes neurais em português, geradas no servidor (não dependem do
+  computador), e som de aviso com 10 opções.
+- **Slides em PDF ou imagem** rodando em loop no projetor, interrompidos na chamada e
+  retomados depois.
+- **Modo atendimento** — o formulário do atendimento abre dentro da ferramenta, com a barra
+  de chamada sempre visível. Feito para celular.
+- **Relatório em CSV** com data, hora, senha, tipo e guichê, acumulado entre os dias.
+
+## Como rodar
+
+Não há build. Para desenvolvimento, qualquer servidor estático serve para o frontend, mas
+as funções em `api/` precisam da Vercel (ou do `vercel dev`) e de um Redis.
+
+```bash
+npm install
+npx vercel dev
+```
+
+Para testar o fluxo sem Vercel nem Redis, use o servidor simulado: veja `TESTES.md`.
+
+## Deploy
+
+GitHub → Vercel, deploy automático no commit. O banco é um Upstash Redis criado pela aba
+Storage do projeto na Vercel, que preenche sozinha as variáveis de ambiente.
+
+Variável opcional: `ADMIN_PIN` exige um PIN para reiniciar o ciclo e alterar as faixas.
+
+Depois de mudar dependências, faça Redeploy **sem** o build cache.
 
 ## Estrutura
 
-- `index.html` — todo o frontend (início, atendente, painel do projetor, administração)
-- `api/estado.js` — API serverless que guarda o estado no Upstash Redis
-- `package.json` — única dependência: @upstash/redis
+```
+index.html      todas as telas
+api/estado.js   fila, histórico, configuração, relatório
+api/voz.js      geração de voz
+CLAUDE.md       contexto de arquitetura e armadilhas conhecidas
+TESTES.md       como testar antes de publicar
+```
 
-## Passo a passo do deploy
+## Antes de contribuir
 
-1. **Suba este projeto para um repositório no GitHub** (pode ser privado).
+Leia o `CLAUDE.md`. Ele documenta decisões que parecem arbitrárias no código e armadilhas
+que já custaram depuração — endpoint de voz que muda sem aviso, cache de build da Vercel,
+caixa Bluetooth cortando o áudio, barra fixa e teclado virtual.
 
-2. **Na Vercel** (vercel.com, conta gratuita serve):
-   - "Add New… → Project" e importe o repositório.
-   - Framework Preset: **Other**. Não precisa mudar mais nada. Deploy.
+## Operação
 
-3. **Crie o banco (Upstash Redis):**
-   - No projeto da Vercel, aba **Storage → Create Database → Upstash (Redis)**.
-   - Plano gratuito. Ao criar, a Vercel adiciona sozinha as variáveis de
-     ambiente (`KV_REST_API_URL` e `KV_REST_API_TOKEN`) ao projeto.
-   - Faça um **Redeploy** (Deployments → ⋯ → Redeploy) para a API enxergar
-     as variáveis.
-
-4. **(Opcional) PIN de administração:**
-   - Settings → Environment Variables → adicione `SENHA_ADMIN` com um PIN.
-   - Com isso, o botão "Zerar dia" passa a exigir esse PIN.
-
-5. Pronto. Compartilhe a URL do projeto:
-   - Atendentes abrem e escolhem "Sou atendente" (informam o guichê).
-   - O computador do projetor abre "Painel do projetor" e clica em Ativar.
-   - A recepção/gestão usa "Administração".
-
-## Observações
-
-- A numeração é gerada no servidor com INCR do Redis (atômico): dois
-  atendentes clicando ao mesmo tempo nunca recebem o mesmo número.
-- O painel consulta a API a cada 2 segundos; a chamada aparece no projetor
-  com até ~2s de atraso.
-- Os slides (PDF/imagens) são carregados localmente no computador do painel
-  e não sobem para o servidor.
-- Não há login: qualquer pessoa com a URL acessa qualquer modo. Para uso
-  interno, proteja com o PIN de admin e/ou restrinja o acesso pela rede.
+O procedimento de uso pela equipe (preparação, atendimento, encerramento e problemas
+comuns) está no documento **SOP — Chamador de Senhas**, mantido à parte.

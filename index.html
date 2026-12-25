@@ -99,14 +99,15 @@
   #telaTrabalho:not(.oculto){display:flex}
   #areaForm{flex:1;min-height:0;position:relative;background:#fff}
   #frameForm{width:100%;height:100%;border:0;display:block;background:#fff}
-  #setupForm{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;
-    align-items:center;justify-content:center;gap:14px;padding:28px 22px;text-align:center}
-  #setupForm h2{font-size:1.15rem;font-weight:600}
-  #setupForm p{max-width:380px}
-  #setupForm input{width:100%;max-width:400px;background:var(--panel2);border:1px solid var(--borda);
-    border-radius:10px;color:var(--texto);padding:14px;font-size:1rem}
-  #setupForm button{background:linear-gradient(180deg,var(--azul),var(--azul2));color:#fff;
-    padding:14px 28px;font-size:1rem;font-weight:700}
+  #escolhaSite{position:absolute;inset:0;background:var(--bg);overflow-y:auto;padding:28px 22px}
+  #escolhaSite > div{min-height:100%;max-width:400px;margin:0 auto;display:flex;flex-direction:column;
+    justify-content:center;gap:14px;text-align:center}
+  #escolhaSite h2{font-size:1.15rem;font-weight:600}
+  #listaSites{display:flex;flex-direction:column;gap:12px}
+  #listaSites button{background:var(--panel2);border:1px solid var(--borda);color:var(--texto);
+    padding:16px 18px;min-height:56px;font-size:1.05rem;font-weight:700;text-align:left;overflow-wrap:anywhere}
+  #listaSites button.atual{border-color:var(--verde)}
+  #listaSites button.atual::after{content:'aberto agora';display:block;color:var(--verde);font-size:.75rem;font-weight:600;margin-top:3px}
   #avisoFrame{position:absolute;bottom:10px;left:10px;opacity:.92;
     background:#3a2410;border:1px solid var(--ambar);color:var(--ambar);
     border-radius:8px;padding:6px 11px;font-size:.72rem;font-weight:600;max-width:60%}
@@ -125,6 +126,9 @@
   .btnBarra.pri{background:linear-gradient(180deg,var(--ambar),var(--ambar2));color:#1a1a1a;flex:0 0 38%}
   .btnBarra.com{background:linear-gradient(180deg,var(--azul),var(--azul2))}
   .btnBarra:disabled{opacity:.4}
+  /* em duas colunas: quatro ícones em linha não cabem em celular estreito */
+  #iconesBarra{flex-shrink:0;display:grid;grid-template-columns:44px 44px;gap:5px}
+  #iconesBarra .iconeBarra{width:44px;height:34px;padding:0}
   .iconeBarra{background:var(--panel2);border:1px solid var(--borda);color:var(--suave);
     width:38px;height:38px;font-size:1rem;flex-shrink:0}
   #bolhaChamada{position:fixed;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:30;
@@ -210,6 +214,19 @@
   .caixaAdmin h2{font-weight:600;font-size:1.15rem}
   .linhaStat{display:flex;justify-content:space-between;color:var(--suave)}
   .linhaStat b{color:var(--texto)}
+  #caixaSites{width:100%;max-width:460px}
+  #editorSites{display:flex;flex-direction:column;gap:14px}
+  .siteCfg{background:var(--panel2);border:1px solid var(--borda);border-radius:10px;padding:12px;
+    display:flex;flex-direction:column;gap:8px}
+  .siteCfg input{background:var(--bg);border:1px solid var(--borda);border-radius:8px;color:var(--texto);
+    padding:11px;font-size:1rem;width:100%}
+  .siteCfg div{display:flex;gap:8px}
+  .siteCfg div button, #btnNovoSite{background:var(--panel);color:var(--texto);border:1px solid var(--borda);
+    padding:10px 16px;font-size:.9rem;font-weight:600;flex:1}
+  #btnSalvarSites{background:linear-gradient(180deg,var(--verde),#1f7d4a);color:#fff;padding:14px;font-size:1rem;font-weight:700}
+  #msgSites{min-height:20px;font-size:.9rem;text-align:center}
+  #testeSite{display:flex;flex-direction:column;gap:8px}
+  #testeSite iframe{width:100%;height:360px;border:1px solid var(--borda);border-radius:10px;background:#fff}
   #btnReset{background:var(--vermelho);color:#fff;padding:14px;font-size:1rem;font-weight:700}
   #btnCsv{background:linear-gradient(180deg,var(--azul),var(--azul2));color:#fff;padding:14px;font-size:1rem;font-weight:700}
   #btnSalvarFaixas{background:linear-gradient(180deg,var(--verde),#1f7d4a);color:#fff;padding:14px;font-size:1rem;font-weight:700}
@@ -240,7 +257,7 @@
     </button>
     <button class="cartao" onclick="irPara('trabalho')">
       <span class="ic">📱</span><b>Modo atendimento</b>
-      <span>Seu formulário e o botão de chamar na mesma tela — para celular</span>
+      <span>O site do atendimento e o botão de chamar na mesma tela — para celular</span>
     </button>
     <button class="cartao" onclick="irPara('painel')">
       <span class="ic">📺</span><b>Painel</b>
@@ -291,8 +308,8 @@
     </button>
   </div>
 
-  <button id="btnAbrirTrabalho" onclick="irPara('trabalho')">📱 Modo atendimento (formulário + chamada)</button>
-  <button class="linkVoltar" onclick="trocarFormulario()">trocar o formulário do modo atendimento</button>
+  <button id="btnAbrirTrabalho" onclick="irPara('trabalho')">📱 Modo atendimento (site + chamada)</button>
+  <button class="linkVoltar" onclick="trocarSite()">trocar o site do modo atendimento</button>
 
   <button id="btnRepetir" onclick="repetir()">🔁 Repetir última chamada</button>
 
@@ -327,21 +344,19 @@
 <div id="telaTrabalho" class="oculto">
   <!-- área do formulário -->
   <div id="areaForm">
-    <iframe id="frameForm" title="Formulário de atendimento"
+    <iframe id="frameForm" title="Site do atendimento"
             allow="camera; microphone; geolocation; clipboard-write"></iframe>
 
-    <!-- aparece quando ainda não há formulário configurado -->
-    <div id="setupForm">
-      <h2>Formulário de atendimento</h2>
-      <p class="dica">Cole o endereço do formulário que você preenche durante o atendimento.
-         Ele abre aqui dentro, com o botão de chamar sempre visível.</p>
-      <input type="url" id="urlForm" placeholder="https://..." inputmode="url" autocomplete="off">
-      <button id="btnAbrirForm" onclick="salvarFormulario()">Abrir formulário</button>
-      <span class="dica">Fica salvo neste aparelho — da próxima vez já abre direto.</span>
-    </div>
+    <!-- o atendente escolhe entre os sites cadastrados na Administração -->
+    <div id="escolhaSite"><div>
+      <h2 id="tituloSites">Escolha o site do atendimento</h2>
+      <p class="dica" id="dicaSites"></p>
+      <div id="listaSites"></div>
+      <button class="linkVoltar oculto" id="btnVoltarSite" onclick="mostrarEscolha(false)">Voltar sem trocar</button>
+    </div></div>
 
     <!-- dica discreta caso o site recuse ser embutido -->
-    <button id="avisoFrame" class="oculto" onclick="ajudaFrame()">Formulário não apareceu?</button>
+    <button id="avisoFrame" class="oculto" onclick="ajudaFrame()">A página não apareceu?</button>
   </div>
 
   <!-- barra de chamada: sempre visível, nunca coberta -->
@@ -354,9 +369,12 @@
       <button class="btnBarra pri oculto" id="barraPri" onclick="chamarDaBarra('prioridade')">Prioridade</button>
       <button class="btnBarra com" id="barraCom" onclick="chamarDaBarra('comum')">Próxima</button>
     </div>
-    <button class="iconeBarra" id="btnRecarregarForm" onclick="recarregarFormulario()" title="Recarregar o formulário">⟳</button>
-    <button class="iconeBarra" onclick="recolherBarra(true)" title="Recolher">▾</button>
-    <button class="iconeBarra" onclick="irPara('atendente')" title="Mais opções">⋯</button>
+    <div id="iconesBarra">
+      <button class="iconeBarra" id="btnRecarregarForm" onclick="recarregarFormulario()" title="Recarregar o site">⟳</button>
+      <button class="iconeBarra oculto" id="btnTrocarSite" onclick="mostrarEscolha(true)" title="Trocar de site" aria-label="Trocar de site">⇄</button>
+      <button class="iconeBarra" onclick="recolherBarra(true)" title="Recolher">▾</button>
+      <button class="iconeBarra" onclick="irPara('atendente')" title="Mais opções">⋯</button>
+    </div>
   </div>
 
   <!-- quando recolhida, vira uma bolha flutuante -->
@@ -590,6 +608,23 @@
     <div id="msgFaixas"></div>
   </div>
 
+  <div class="caixaAdmin" id="caixaSites">
+    <h2>🌐 Sites do modo atendimento</h2>
+    <span class="dica" style="text-align:left">O atendente escolhe entre estes sites e não digita endereços.
+      A lista vale para todos os aparelhos. Os endereços ficam visíveis para quem tiver o link do sistema:
+      não use links com senha.</span>
+    <div id="editorSites"></div>
+    <button id="btnNovoSite" onclick="novoSite()">+ Adicionar site</button>
+    <div id="testeSite" class="oculto">
+      <span class="dica">É assim que o atendente verá <b id="nomeTeste"></b>. Se a área ficar em branco ou
+        mostrar um erro, esse site não permite ser aberto dentro do sistema.</span>
+      <iframe id="frameTeste" title="Teste do site"></iframe>
+      <button class="linkVoltar" onclick="fecharTeste()">fechar teste</button>
+    </div>
+    <button id="btnSalvarSites" onclick="salvarSites()">Salvar sites</button>
+    <div id="msgSites" role="status"></div>
+  </div>
+
   <div class="caixaAdmin">
     <h2>📊 Relatório</h2>
     <div id="resumoRel" class="dica">Carregando…</div>
@@ -709,42 +744,97 @@ function iniciarAtendente(){
    Picture-in-Picture com botões não existe em navegador de celular,
    então o caminho é o inverso: o formulário vem para dentro daqui.
 ================================================================ */
-const urlFormSalva = () => localStorage.getItem('urlFormulario') || '';
+// Os sites são cadastrados na Administração e chegam junto com o estado.
+let sites = null;            // null = o servidor ainda não respondeu
+let siteAberto = null;       // site carregado no iframe
+let escolhendo = false;      // o atendente pediu para trocar
+localStorage.removeItem('urlFormulario');   // versão antiga: endereço digitado no aparelho
 
 function iniciarTrabalho(){
-  const url = urlFormSalva();
-  const setup = document.getElementById('setupForm');
-  const frame = document.getElementById('frameForm');
-
-  if (url){
-    setup.classList.add('oculto');
-    if (frame.getAttribute('src') !== url) frame.src = url;   // não recarrega à toa
-    vigiarFrame();
-  } else {
-    setup.classList.remove('oculto');
-    document.getElementById('urlForm').value = '';
-  }
-
+  pintarTrabalho();
   // mantém a barra em dia com a fila, como na tela de atendente
   atualizarAtendente();
   clearInterval(pollAtend);
   pollAtend = setInterval(atualizarAtendente, 4000);
 }
 
-function salvarFormulario(){
-  const campo = document.getElementById('urlForm');
-  let url = campo.value.trim();
-  if (!url){ campo.focus(); return; }
-  if (!/^https?:\/\//i.test(url)) url = 'https://' + url;   // aceita colar sem o https
-  try{ new URL(url); }catch(e){ alert('Endereço inválido. Confira o link do formulário.'); return; }
-  localStorage.setItem('urlFormulario', url);
-  iniciarTrabalho();
+function receberSites(lista){
+  if (!Array.isArray(lista)) return;        // API de uma versão anterior
+  const mudou = JSON.stringify(lista) !== JSON.stringify(sites);
+  sites = lista;
+  if (!mudou) return;                       // não redesenha botões enquanto alguém toca neles
+  localStorage.setItem('sitesAtendimento', JSON.stringify(lista));
+  pintarTrabalho();
+}
+
+// sem conexão: vale a última lista que este aparelho recebeu
+function sitesSemConexao(){
+  if (sites) return;
+  try{ sites = JSON.parse(localStorage.getItem('sitesAtendimento')); }catch(e){}
+  pintarTrabalho();
+}
+
+/* Um site já aberto só muda por ação do atendente: mexer na lista durante o
+   atendimento não pode apagar o que ele está preenchendo. */
+function pintarTrabalho(){
+  const visivel = !document.getElementById('telaTrabalho').classList.contains('oculto');
+  if (visivel && !siteAberto && !escolhendo && sites){
+    const ultimo = localStorage.getItem('siteAtendimento');
+    const s = sites.find(x => x.url === ultimo) || (sites.length === 1 ? sites[0] : null);
+    if (s) return abrirSite(s);
+  }
+  document.getElementById('escolhaSite').classList.toggle('oculto', Boolean(siteAberto) && !escolhendo);
+  document.getElementById('btnVoltarSite').classList.toggle('oculto', !siteAberto);
+  document.getElementById('btnRecarregarForm').classList.toggle('oculto', !siteAberto);
+  // só oferece a troca se houver para onde trocar
+  document.getElementById('btnTrocarSite').classList.toggle('oculto',
+    !siteAberto || !(sites || []).some(x => x.url !== siteAberto.url));
+
+  document.getElementById('tituloSites').textContent =
+    sites && !sites.length ? 'Nenhum site cadastrado' : 'Escolha o site do atendimento';
+  document.getElementById('dicaSites').textContent =
+    !sites ? (online ? 'Carregando…' : 'Sem conexão. A lista aparece quando a internet voltar.')
+    : !sites.length ? 'Peça a quem coordena para cadastrar os sites em Administração. Você já pode chamar senhas pela barra abaixo.'
+    : siteAberto ? `Abrir outro site apaga o que não foi enviado em "${siteAberto.nome}".` : '';
+
+  const alvo = document.getElementById('listaSites');
+  alvo.textContent = '';
+  for (const s of sites || []){
+    const b = document.createElement('button');
+    b.textContent = s.nome;
+    b.classList.toggle('atual', Boolean(siteAberto) && siteAberto.url === s.url);
+    b.onclick = () => abrirSite(s);
+    alvo.appendChild(b);
+  }
+}
+
+function abrirSite(s){
+  escolhendo = false;
+  if (!siteAberto || siteAberto.url !== s.url){     // tocar no site já aberto só volta a ele
+    siteAberto = s;
+    localStorage.setItem('siteAtendimento', s.url);
+    document.getElementById('frameForm').src = s.url;
+    vigiarFrame();
+  }
+  pintarTrabalho();
+}
+
+function mostrarEscolha(sim){
+  escolhendo = sim;
+  pintarTrabalho();
+}
+
+function trocarSite(){
+  escolhendo = true;
+  irPara('trabalho');
 }
 
 function recarregarFormulario(){
-  const url = urlFormSalva();
-  if (!url) return;
+  if (!siteAberto) return;
+  // se o site saiu da lista, recarregar leva à escolha em vez de reabri-lo
+  if (sites && !sites.some(x => x.url === siteAberto.url)) return mostrarEscolha(true);
   const frame = document.getElementById('frameForm');
+  const url = siteAberto.url;
   frame.src = 'about:blank';
   setTimeout(() => { frame.src = url; vigiarFrame(); }, 50);   // volta ao formulário em branco
 }
@@ -765,24 +855,11 @@ function vigiarFrame(){
 }
 
 function ajudaFrame(){
-  const url = urlFormSalva();
-  const abrir = confirm(
-    'Se o formulário ficou em branco, o site dele provavelmente não permite ser aberto dentro de outra página.\n\n' +
-    'Duas saídas:\n' +
-    '• Abrir o formulário em outra aba e usar a tela dividida do celular\n' +
-    '• Trocar o endereço por uma versão que permita incorporação\n\n' +
-    'Abrir o formulário em uma nova aba agora?');
-  if (abrir && url) window.open(url, '_blank', 'noopener');
-  else trocarFormulario();
-}
-
-function trocarFormulario(){
-  const atual = urlFormSalva();
-  const novo = prompt('Endereço do formulário:', atual);
-  if (novo === null) return;
-  if (!novo.trim()){ localStorage.removeItem('urlFormulario'); document.getElementById('frameForm').src = 'about:blank'; }
-  else localStorage.setItem('urlFormulario', novo.trim());
-  iniciarTrabalho();
+  if (!siteAberto) return;
+  if (confirm(
+    'Se a página ficou em branco, esse site provavelmente não permite ser aberto dentro de outra página.\n\n' +
+    'Você pode abri-lo em outra aba e usar a tela dividida do celular.\n\n' +
+    'Abrir em uma nova aba agora?')) window.open(siteAberto.url, '_blank', 'noopener');
 }
 
 /* Barra recolhida vira bolha, para não atrapalhar campos no rodapé do formulário */
@@ -852,6 +929,7 @@ async function atualizarAtendente(){
     const e = await api('GET');
     pinNecessario = e.pinNecessario;
     marcarConexao(true);
+    receberSites(e.config && e.config.sites);
     const restPri = e.limites.maxPrioridade - e.prioridade;
     const restCom = e.limites.maxComum - e.comum;
     const temPri = e.config && e.config.prioridadeAtiva;
@@ -887,7 +965,7 @@ async function atualizarAtendente(){
       tag.textContent = minha.tipo === 'prioridade' ? 'PRIORIDADE' : 'COMUM';
       tag.className = 'tag ' + (minha.tipo === 'prioridade' ? 'tagPri' : 'tagCom');
     }
-  }catch(err){ marcarConexao(false); }
+  }catch(err){ marcarConexao(false); sitesSemConexao(); }
 }
 
 async function chamar(tipo){
@@ -1965,10 +2043,111 @@ async function atualizarAdmin(){
     alternarPri();
 
     document.getElementById('pinCampo').classList.toggle('oculto', !pinNecessario);
+    if (!sitesEditados) montarEditorSites(e.config.sites || []);   // não descarta edição em andamento
     carregarRelatorio();
   }catch(err){
     document.getElementById('msgAdmin').textContent = 'Falha ao carregar o estado.';
   }
+}
+
+/* ---- Sites do modo atendimento ---- */
+let sitesEditados = false;
+
+function montarEditorSites(lista){
+  document.getElementById('editorSites').textContent = '';
+  (lista.length ? lista : [{}]).forEach(linhaSite);
+}
+
+function linhaSite(s){
+  const campo = (tipo, classe, rotulo, valor) => {
+    const i = document.createElement('input');
+    i.type = tipo; i.className = classe; i.placeholder = rotulo; i.autocomplete = 'off';
+    i.setAttribute('aria-label', rotulo);
+    i.value = valor || '';
+    i.oninput = editouSites;
+    return i;
+  };
+  const botao = (texto, acao) => {
+    const b = document.createElement('button');
+    b.textContent = texto; b.onclick = acao;
+    return b;
+  };
+  const linha = document.createElement('div');
+  linha.className = 'siteCfg';
+  const nome = campo('text', 'siteNome', 'Nome que o atendente vê', s.nome);
+  nome.maxLength = 40;
+  const url = campo('url', 'siteUrl', 'https://...', s.url);
+  url.setAttribute('aria-label', 'Endereço do site');
+  const acoes = document.createElement('div');
+  acoes.append(
+    botao('Testar', () => testarSite(nome.value.trim(), url)),
+    botao('Remover', () => { linha.remove(); editouSites(); }));
+  linha.append(nome, url, acoes);
+  document.getElementById('editorSites').appendChild(linha);
+  return nome;
+}
+
+function editouSites(){
+  sitesEditados = true;
+  avisoSites('Alterações ainda não salvas.', 'var(--ambar)');
+}
+function avisoSites(texto, cor){
+  const msg = document.getElementById('msgSites');
+  msg.style.color = cor;
+  msg.textContent = texto;
+}
+function novoSite(){ linhaSite({}).focus(); }
+
+// aceita colar sem o https; devolve '' se o endereço não servir
+function normalizarUrl(texto){
+  let url = texto.trim();
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) url = 'https://' + url;
+  try{
+    const u = new URL(url);
+    // http só passa no teste local, em que o próprio sistema roda em http
+    return u.protocol === 'https:' || (u.protocol === 'http:' && location.protocol === 'http:') ? url : '';
+  }catch(e){ return ''; }
+}
+
+function testarSite(nome, campo){
+  const url = normalizarUrl(campo.value);
+  if (!url){ avisoSites('Confira o endereço: ele precisa começar com https://', 'var(--vermelho)'); campo.focus(); return; }
+  document.getElementById('nomeTeste').textContent = nome || 'este site';
+  document.getElementById('frameTeste').src = url;
+  const caixa = document.getElementById('testeSite');
+  caixa.classList.remove('oculto');
+  caixa.scrollIntoView({ block: 'nearest' });
+}
+function fecharTeste(){
+  document.getElementById('testeSite').classList.add('oculto');
+  document.getElementById('frameTeste').src = 'about:blank';
+}
+
+async function salvarSites(){
+  const lista = [];
+  for (const linha of document.querySelectorAll('.siteCfg')){
+    const nome = linha.querySelector('.siteNome').value.trim();
+    const campo = linha.querySelector('.siteUrl');
+    if (!nome && !campo.value.trim()) continue;       // linha em branco não conta
+    const url = normalizarUrl(campo.value);
+    if (!nome || !url){
+      avisoSites(!nome ? 'Dê um nome a cada site.' : `Confira o endereço de "${nome}": ele precisa começar com https://`, 'var(--vermelho)');
+      (nome ? campo : linha.querySelector('.siteNome')).focus();
+      return;
+    }
+    lista.push({ nome, url });
+  }
+  const pin = pinNecessario ? document.getElementById('pinCampo').value : undefined;
+  try{
+    const r = await api('POST', { acao: 'sites', sites: lista, pin });
+    if (r.erro || r.ok === false){
+      avisoSites((r.erro || 'Não foi possível salvar.') + (r.erro === 'PIN incorreto' ? '. Digite o PIN no alto desta página.' : ''), 'var(--vermelho)');
+      return;
+    }
+    sitesEditados = false;
+    montarEditorSites(lista);
+    avisoSites(lista.length ? 'Sites salvos. Já valem para todos os aparelhos.' : 'Lista esvaziada.', 'var(--verde)');
+  }catch(err){ avisoSites('Falha de conexão. Nada foi confirmado, tente salvar de novo.', 'var(--vermelho)'); }
 }
 
 /* ---- Relatório e exportação ---- */
