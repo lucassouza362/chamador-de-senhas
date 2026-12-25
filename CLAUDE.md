@@ -25,6 +25,7 @@ js/voz.js         voz da internet e voz do computador
 js/slides.js      imagens, PDF e zoom
 js/ajustes.js     tela "Som, voz e slides"
 js/admin.js       tela "Preparar a missão": sites, faixas e relatório
+js/conferencia.js conferência antes de abrir: internet, voz, som e slides
 js/inicio.js      abre a tela pedida no endereço
 fontes/           Overpass (licença OFL), servida pelo próprio site
 api/estado.js     fila de senhas, histórico, configuração, relatório
@@ -94,6 +95,13 @@ definido leva à escolha de guichê. `#atendente` é um endereço antigo e abre 
 O atendente tem uma tela só: guichê, site da lista (ou "Só chamar senhas") e a barra de chamada.
 Senha específica, intervalo e trocas ficam em `#folhaMais`, um `<dialog>` por cima do site, para
 nada do que foi preenchido se perder. Recados passam por `avisar(texto, cor)`.
+
+### Conferência antes de abrir
+
+`#conferencia` é um `<dialog>` dentro do painel (assim aparece em tela cheia). O navegador não sabe se a
+caixa tocou: o item Som só fica pronto quando alguém responde que ouviu. A voz é testada com
+`baixarVoz(texto, limite, true)`, que ignora o que já foi baixado. Senha de verdade tem prioridade:
+`processarFila()` fecha a conferência e `calarVoz()` interrompe a fala de teste.
 
 ### Visual
 

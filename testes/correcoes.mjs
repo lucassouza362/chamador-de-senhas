@@ -1,7 +1,7 @@
 // Situações que já deram problema em uso: rede caindo, voz lenta, som bloqueado,
 // atendentes sem guichê.  Usa a API e o Redis de verdade.
 //   node testes/correcoes.mjs            (precisa do redis-server e do Playwright)
-//   node testes/correcoes.mjs projetor   só um grupo: atendente, projetor, arquivos ou relatorio
+//   node testes/correcoes.mjs projetor   só um grupo: atendente, projetor, conferencia, arquivos ou relatorio
 import { chromium } from 'playwright';
 import { acao, estado, zerar, ctl, pausa, URL_BASE as U, fechar } from './servidor-real.mjs';
 
@@ -142,6 +142,75 @@ ok((await telas(p))[0] === '21', 'começando pela mais antiga');
 await p.evaluate(() => { irPara('home'); irPara('painel'); });
 await pausa(300);
 ok(await p.isHidden('#overlayChamada'), 'Sair e voltar ao painel não deixa anúncio antigo na tela');
+}
+
+// --- conferência antes de abrir ------------------------------------------------
+if (grupo('conferencia')){
+const vozPt = () => { Object.defineProperty(SpeechSynthesisUtterance.prototype, 'voice', { set(){} }); speechSynthesis.getVoices = () => [{ name: 'Maria', lang: 'pt-BR' }]; };
+const PIXEL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+const item = async (p, nome) => p.evaluate(n => document.getElementById('conf-' + n).dataset.estado + ' ' + document.querySelector(`#conf-${n} p`).textContent, nome);
+const terminar = p => p.waitForFunction(() => !Object.values(resultadoConf).includes('indo'), null, { timeout: 30000 });
+const abrirConf = async p => { await p.mouse.move(200, 200); await p.mouse.move(210, 210); await p.click('#btnConferencia'); };
+const guardar = (p, lista) => p.evaluate(async l => { await salvarSlides(l); slides = l; localStorage.setItem('slidesAuto', '1'); }, lista);
+const nova = async (...antes) => { await novo(); const p = await pagina(espiao); for (const a of antes) await p.addInitScript(a); return p; };
+
+p = await nova(vozPt);
+await painel(p, false);                          // aberto pelo link: som ainda bloqueado
+await guardar(p, [PIXEL, PIXEL]);
+await p.waitForFunction(() => cacheVoz.has('Guichê 3.|francisca|0.95|1'));
+ctl.vozes = [];
+await abrirConf(p); await terminar(p);
+ok((await item(p, 'internet')).startsWith('ok') && (await item(p, 'voz')).startsWith('ok') && (await item(p, 'slides')).startsWith('ok 2 slides'),
+   'Conferência: internet, voz e slides prontos');
+ok(ctl.vozes.includes('Guichê 3.'), 'A voz é testada no serviço, mesmo com o áudio já guardado');
+ok((await item(p, 'som')).startsWith('confirmar') && (await p.textContent('#resumoConf')).includes('confirmar'),
+   'O som só fica pronto depois que alguém confirma');
+ok(await p.evaluate(() => notas.filter(n => n[0] === 'fala').length) === 2, 'O teste toca a frase completa, com senha e guichê');
+await p.click('text="Cortou o começo"');
+ok((await item(p, 'som')).includes('400 ms') && (await p.textContent('#resumoConf')).startsWith('1 item'), 'Começo cortado: indica a espera da caixa');
+await p.click('#btnConferir'); await terminar(p);
+await p.click('text="Ouvi tudo"');
+ok((await p.textContent('#resumoConf')) === 'Tudo pronto para abrir.', 'Tudo certo: a tela diz que pode abrir');
+
+await p.click('#btnConferir');
+await p.waitForFunction(() => audioVoz);
+await acao('chamar', { tipo: 'comum', guiche: '4' });
+await p.waitForFunction(() => anunciando);
+ok(await p.evaluate(() => !document.getElementById('conferencia').open && !audioVoz && conferindo === false) && await p.isVisible('#overlayChamada'),
+   'Senha chamada durante a conferência: o teste se cala e a senha aparece');
+await abrirConf(p); await pausa(500);
+ok(await p.isHidden('#conferencia') && (await p.textContent('#btnConferencia')).includes('Esperando'), 'Durante um anúncio, a conferência espera');
+await p.waitForFunction(() => conferindo, null, { timeout: 30000 });
+ok(await p.evaluate(() => !anunciando && notas.filter(n => n[0] === 'fala' && n[1] === '21').length === 2), 'e abre depois que a senha foi falada');
+await p.keyboard.press('Escape'); await pausa(300);
+ok(await p.evaluate(() => !conferindo), 'Esc fecha a conferência');
+await abrirConf(p); await p.evaluate(() => irPara('config')); await pausa(200);
+await p.click('#telaConfig >> text="Conferir antes de abrir"');
+ok(await p.isVisible('#conferencia') && await p.isVisible('#telaPainel'), 'Também abre pela tela de ajustes');
+
+p = await nova();                                // sem voz em português no computador
+ctl.vozFora = true;
+await painel(p);
+await guardar(p, [PIXEL, 'data:image/png;base64,AAAA']);
+await abrirConf(p); await terminar(p);
+ok((await item(p, 'voz')).startsWith('falha') && (await item(p, 'voz')).includes('fora'), 'Sem nenhuma voz: diz que não funciona e o motivo');
+ok((await item(p, 'slides')).includes('este não abre: 2'), 'Slide estragado: diz qual é');
+await p.evaluate(() => { document.getElementById('selSom').value = 'proprio'; });
+await p.context().setOffline(true);
+await p.click('#btnConferir'); await terminar(p);
+ok((await item(p, 'internet')).startsWith('falha'), 'Sem internet: avisa que as senhas não vão aparecer');
+ok((await item(p, 'som')).startsWith('falha O arquivo'), 'Som próprio sem arquivo: avisa em vez de ficar mudo');
+await p.context().setOffline(false);
+
+p = await nova(vozPt);
+ctl.vozFora = true;
+await painel(p);
+await p.evaluate(() => { document.getElementById('chkAuto').checked = false; });
+await abrirConf(p); await terminar(p);
+ok((await item(p, 'voz')).startsWith('atencao') && await p.evaluate(() => notas.some(n => n[0] === 'computador')), 'Voz da internet fora: testa a voz do computador');
+ok((await item(p, 'slides')).startsWith('atencao Nenhum slide'), 'Sem slides: avisa, sem tratar como defeito');
+await p.click('text="Não ouvi"');
+ok((await item(p, 'som')).startsWith('falha Veja se a caixa'), 'Não ouviu: explica o que olhar');
 }
 
 // --- arquivos que não chegam --------------------------------------------------

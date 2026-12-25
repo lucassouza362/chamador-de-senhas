@@ -20,15 +20,17 @@ async function salvarSlides(lista){
     });
   }catch(e){ /* sem espaço ou modo privado: segue sem persistir */ }
 }
+async function lerSlidesSalvos(){
+  const db = await abrirBanco();
+  return new Promise((res, rej) => {
+    const rq = db.transaction('cfg', 'readonly').objectStore('cfg').get('slides');
+    rq.onsuccess = () => res(rq.result || []);
+    rq.onerror = () => rej(rq.error);
+  });
+}
 async function carregarSlidesSalvos(apenasContar){
   try{
-    const db = await abrirBanco();
-    const lista = await new Promise((res, rej) => {
-      const tx = db.transaction('cfg', 'readonly');
-      const rq = tx.objectStore('cfg').get('slides');
-      rq.onsuccess = () => res(rq.result || []);
-      rq.onerror = () => rej(rq.error);
-    });
+    const lista = await lerSlidesSalvos();
     if (lista.length){
       slides = lista; idxSlide = 0;
       atualizarRotuloSlides();

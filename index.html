@@ -159,9 +159,31 @@
     <button onclick="telaCheia()">Tela cheia</button>
     <button id="btnSlides" onclick="alternarSlides()">Iniciar slides</button>
     <button onclick="irPara('config')">Som, voz e slides</button>
+    <button id="btnConferencia" onclick="abrirConferencia()">Conferir antes de abrir</button>
     <span class="sep"></span>
     <button onclick="irPara('home')">Sair</button>
   </div>
+
+  <!-- dentro do painel, para continuar aparecendo em tela cheia -->
+  <dialog id="conferencia" aria-labelledby="tituloConf"><div>
+    <h1 id="tituloConf">Conferência antes de abrir</h1>
+    <div id="resumoConf" role="status"></div>
+    <section id="conf-internet"><h2>Internet</h2><b></b><p></p></section>
+    <section id="conf-voz"><h2>Voz</h2><b></b><p></p></section>
+    <section id="conf-som"><h2>Som</h2><b></b><p></p>
+      <div id="perguntaSom" class="linhaCfg oculto">
+        <button class="cheio" onclick="responderSom('ouvi')">Ouvi tudo</button>
+        <button onclick="responderSom('cortou')">Cortou o começo</button>
+        <button onclick="responderSom('nada')">Não ouvi</button>
+      </div>
+    </section>
+    <section id="conf-slides"><h2>Slides</h2><b></b><p></p></section>
+    <div class="linhaCfg" id="acoesConf">
+      <button class="vazado" id="btnConferir" onclick="conferir()">Conferir de novo</button>
+      <button class="vazado" onclick="irPara('config')">Som, voz e slides</button>
+      <button class="linkVoltar" onclick="fecharConferencia()">Fechar</button>
+    </div>
+  </div></dialog>
 </div>
 
 <!-- ===================== CONFIGURAÇÕES ===================== -->
@@ -169,6 +191,7 @@
   <button class="linkVoltar" onclick="irPara('painel')">Voltar ao painel</button>
   <h1>Som, voz e slides</h1>
   <p class="dica" style="margin-bottom:28px">Valem para <b>este computador</b>. O computador do projetor tem os seus.</p>
+  <div class="linhaCfg" style="margin-bottom:28px"><button onclick="abrirConferencia()">Conferir antes de abrir</button></div>
 
   <section class="secao">
     <header><h2>Som de aviso</h2></header>
@@ -414,6 +437,7 @@
 <script src="js/slides.js"></script>
 <script src="js/ajustes.js"></script>
 <script src="js/admin.js"></script>
+<script src="js/conferencia.js"></script>
 <script src="js/inicio.js"></script>
 </body>
 </html>
