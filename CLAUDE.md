@@ -92,7 +92,9 @@ Os endereços são públicos para quem tem o link do sistema.
 `irPara(t)` alterna classes `.oculto`. Entrar em `trabalho` sem guichê
 definido leva à escolha de guichê. `#atendente` é um endereço antigo e abre `trabalho`.
 
-O atendente tem uma tela só: guichê, site da lista (ou "Só chamar senhas") e a barra de chamada.
+O atendente tem uma tela só: guichê, site da lista e a barra de chamada. No alto, `#alternaForm` troca
+entre "Com formulário" e "Sem formulário" (a equipe de operações, no segundo dia, só chama senhas e usa
+uma planilha em outra aba). A escolha é de cada aparelho (`semFormulario`) e alternar nunca descarrega o site.
 Senha específica, intervalo e trocas ficam em `#folhaMais`, um `<dialog>` por cima do site, para
 nada do que foi preenchido se perder. Recados passam por `avisar(texto, cor)`.
 

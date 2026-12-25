@@ -86,6 +86,31 @@ await p.click('#btnTrocarSite');
 await p.click('#btnVoltarSite');
 ok(await nome.inputValue() === 'Maria', 'Desistir da troca preserva o que foi preenchido');
 
+// --- alternar com e sem formulário ------------------------------------------
+const marcado = id => p.getAttribute(id, 'aria-pressed');
+await p.click('#btnSemForm');
+ok(await p.isVisible('#soChamar') && await marcado('#btnSemForm') === 'true' && await marcado('#btnComForm') === 'false',
+   'Um toque em Sem formulário deixa só a chamada');
+await p.click('#btnComForm');
+ok(await p.isHidden('#soChamar') && await nome.inputValue() === 'Maria', 'Voltar com formulário traz o que estava preenchido');
+await p.click('#btnSemForm');
+const p2 = await ctx.newPage();           // o mesmo aparelho, em outra aba
+await p2.goto(URL + '/#trabalho');
+await p2.waitForFunction(() => sites);
+ok(await p2.isVisible('#soChamar') && await p2.evaluate(() => !document.getElementById('frameForm').getAttribute('src')),
+   'O aparelho lembra a escolha e não carrega o formulário');
+await p2.click('#btnComForm');
+await p2.waitForTimeout(300);
+ok(await p2.isHidden('#escolhaSite') && (await p2.evaluate(() => document.getElementById('frameForm').src)).endsWith('/form-teste'),
+   'Com formulário reabre o último site, sem perguntar de novo');
+await p2.setViewportSize({ width: 360, height: 740 });
+await p2.evaluate(() => { document.getElementById('rotGuiche').textContent = 'Sem guichê'; });
+ok(await p2.evaluate(() => { const t = document.getElementById('topoTrabalho');
+  return t.scrollWidth <= innerWidth && document.getElementById('rotGuiche').getBoundingClientRect().right <= innerWidth; }),
+   'A alternância e o guichê cabem num celular estreito');
+await p2.close();
+await p.click('#btnComForm');
+
 // --- mais opções, sem sair do site -----------------------------------------
 await liberar();
 await p.click('#btnMais');

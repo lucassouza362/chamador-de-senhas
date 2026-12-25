@@ -12,7 +12,7 @@ Em uso no Programa Aqui é Brasil (OIM).
   computador), e som de aviso com 10 opções.
 - **Slides em PDF ou imagem** rodando em loop no projetor, interrompidos na chamada e
   retomados depois.
-- **Atender** — o formulário do atendimento abre dentro da ferramenta, com a barra
+- **Atender** — com ou sem o formulário (um toque alterna). Com ele, o formulário abre dentro da ferramenta, com a barra
   de chamada sempre visível. Feito para celular.
 - **Relatório em CSV** com data, hora, senha, tipo e guichê, acumulado entre os dias.
 
