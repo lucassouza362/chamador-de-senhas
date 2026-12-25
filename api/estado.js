@@ -38,13 +38,51 @@ const K = {
   config: 'chamador:config',         // ajustes do painel controláveis à distância
 };
 
-// Grava a chamada no histórico de exibição e no log do relatório
-async function registrar(redis, chamada) {
-  const linha = JSON.stringify(chamada);
-  await redis.lpush(K.historico, linha);
-  await redis.ltrim(K.historico, 0, 29);
-  await redis.lpush(K.log, linha);
-  await redis.ltrim(K.log, 0, 4999); // guarda as últimas 5000 chamadas
+/* Número, id e registro são gravados numa operação só (script no Redis). Ou tudo
+   acontece, ou nada: uma falha no meio não pula senha, e a ordem do histórico é
+   sempre a ordem dos ids, da qual o painel depende para não perder chamada.
+   Modos: 'proxima' = avança a fila · 'mover' = a fila segue da senha pedida ·
+          'avulsa' = só anuncia · 'repetir' = só anuncia e não entra no relatório */
+const SCRIPT_CHAMADA = `
+local modo, base, teto = ARGV[1], tonumber(ARGV[2]), tonumber(ARGV[3])
+local senha = ''
+if modo == 'proxima' then
+  local n = math.max(tonumber(redis.call('GET', KEYS[1]) or base), base)
+  if n >= teto then return 'esgotado' end
+  n = string.format('%d', n + 1)
+  redis.call('SET', KEYS[1], n)
+  senha = '"senha":' .. n .. ','
+elseif modo == 'mover' then
+  redis.call('SET', KEYS[1], ARGV[5])
+end
+local id = string.format('%d', redis.call('INCR', KEYS[2]))
+local linha = '{"id":' .. id .. ',' .. senha .. ARGV[4]
+redis.call('LPUSH', KEYS[3], linha)
+redis.call('LTRIM', KEYS[3], 0, 29)
+if modo ~= 'repetir' then
+  redis.call('LPUSH', KEYS[4], linha)
+  redis.call('LTRIM', KEYS[4], 0, 4999)
+end
+return linha`;
+
+// Devolve a chamada gravada, ou null se a faixa acabou
+async function registrar(modo, dados, { chave = K.comum, base = 0, teto = 0 } = {}) {
+  const { id, ...resto } = dados;              // o id é sempre novo, dado pelo script
+  const r = await redis.eval(SCRIPT_CHAMADA,
+    [chave, K.seq, K.historico, K.log],
+    [modo, base, teto, JSON.stringify({ ...resto, ts: Date.now() }).slice(1), dados.senha ?? '']);
+  if (r === 'esgotado') return null;
+  const chamada = parseItem(r);
+  if (!chamada) throw new Error('resposta inesperada do banco');
+  return chamada;
+}
+
+// Quem chamou. O aparelho distingue atendentes que trabalham sem guichê.
+function autoria(body) {
+  return {
+    guiche: String(body.guiche || '?').slice(0, 20),
+    aparelho: body.aparelho ? String(body.aparelho).slice(0, 40) : undefined,
+  };
 }
 
 // Confere a lista de sites do modo atendimento. Devolve { sites } ou { erro }.
@@ -85,11 +123,10 @@ export default async function handler(req, res) {
 
   try {
     if (req.method === 'GET') {
-      const [pri, com, hist, cfg] = await Promise.all([
-        redis.get(K.prioridade),
-        redis.get(K.comum),
-        redis.lrange(K.historico, 0, 14),
-        redis.get(K.config),
+      // dois comandos por consulta: todo aparelho aberto repete isto a cada poucos segundos
+      const [[pri, com, cfg], hist] = await Promise.all([
+        redis.mget(K.prioridade, K.comum, K.config),
+        redis.lrange(K.historico, 0, 29),
       ]);
       const config = (typeof cfg === 'string' ? parseItem(cfg) : cfg) || {};
       const L = faixas(config);
@@ -119,29 +156,15 @@ export default async function handler(req, res) {
       if (acao === 'chamar') {
         const L = faixas(parseItem(await redis.get(K.config)) || {});
         const tipo = body.tipo === 'prioridade' ? 'prioridade' : 'comum';
-        const guiche = String(body.guiche || '?').slice(0, 20);
 
         if (tipo === 'prioridade' && !L.prioridadeAtiva) {
           return res.status(200).json({ ok: false, erro: 'A fila prioritária está desativada.' });
         }
 
-        const key = tipo === 'prioridade' ? K.prioridade : K.comum;
-        const max = tipo === 'prioridade' ? L.maxPrioridade : L.maxComum;
-
-        if (tipo === 'comum') {
-          // Garante que o contador comum parte da base configurada
-          await redis.set(K.comum, L.baseComum, { nx: true });
-        }
-
-        const n = await redis.incr(key); // atômico: nunca duplica sob concorrência
-        if (n > max) {
-          await redis.set(key, max); // trava no teto da faixa
-          return res.status(200).json({ esgotado: true, tipo });
-        }
-
-        const id = await redis.incr(K.seq);
-        const chamada = { id, senha: n, tipo, guiche, ts: Date.now() };
-        await registrar(redis, chamada);
+        const chamada = await registrar('proxima', { tipo, ...autoria(body) }, tipo === 'prioridade'
+          ? { chave: K.prioridade, base: 0, teto: L.maxPrioridade }
+          : { chave: K.comum, base: L.baseComum, teto: L.maxComum });
+        if (!chamada) return res.status(200).json({ esgotado: true, tipo });
         return res.status(200).json({ ok: true, chamada });
       }
 
@@ -152,22 +175,13 @@ export default async function handler(req, res) {
         if (!Number.isInteger(senha) || senha < 1 || senha > L.maxComum) {
           return res.status(200).json({ ok: false, erro: `Informe uma senha entre 1 e ${L.maxComum}.` });
         }
-        const guiche = String(body.guiche || '?').slice(0, 20);
         const tipo = (L.prioridadeAtiva && senha <= L.maxPrioridade) ? 'prioridade' : 'comum';
         const mover = Boolean(body.mover);   // true = a fila passa a seguir desta senha
 
-        if (mover) {
-          // reposiciona o contador: a próxima chamada da faixa será senha + 1
-          if (tipo === 'prioridade') {
-            await redis.set(K.prioridade, senha);
-          } else {
-            await redis.set(K.comum, senha);
-          }
-        }
-
-        const id = await redis.incr(K.seq);
-        const chamada = { id, senha, tipo, guiche, ts: Date.now(), avulsa: !mover };
-        await registrar(redis, chamada);
+        // ao mover, a próxima chamada da faixa será senha + 1
+        const chamada = await registrar(mover ? 'mover' : 'avulsa',
+          { senha, tipo, ...autoria(body), avulsa: !mover },
+          { chave: tipo === 'prioridade' ? K.prioridade : K.comum });
         return res.status(200).json({
           ok: true,
           chamada,
@@ -185,11 +199,8 @@ export default async function handler(req, res) {
             de < 1 || ate > L.maxComum || de > ate) {
           return res.status(200).json({ ok: false, erro: `Intervalo inválido (use números de 1 a ${L.maxComum}, com início ≤ fim).` });
         }
-        const guiche = String(body.guiche || '?').slice(0, 20);
         const msg = String(body.msg || '').slice(0, 120);
-        const id = await redis.incr(K.seq);
-        const chamada = { id, intervalo: true, de, ate, guiche, msg, ts: Date.now() };
-        await registrar(redis, chamada);
+        const chamada = await registrar('avulsa', { intervalo: true, de, ate, ...autoria(body), msg });
         return res.status(200).json({ ok: true, chamada });
       }
 
@@ -197,14 +208,15 @@ export default async function handler(req, res) {
       if (acao === 'repetir') {
         const guiche = String(body.guiche || '');
         const hist = (await redis.lrange(K.historico, 0, 29)).map(parseItem).filter(Boolean);
-        const ultima = guiche ? hist.find(c => String(c.guiche) === guiche) : hist[0];
+        // sem guichê numerado, todos têm o mesmo valor: aí quem identifica é o aparelho
+        const aparelho = /^\d+$/.test(guiche) ? '' : String(body.aparelho || '');
+        const ultima = guiche
+          ? hist.find(c => String(c.guiche) === guiche && (!aparelho || c.aparelho === aparelho))
+          : hist[0];
         if (!ultima) return res.status(200).json({ ok: false, erro: 'Nenhuma chamada para repetir' });
 
-        const id = await redis.incr(K.seq);
-        const chamada = { ...ultima, id, ts: Date.now(), repetida: true };
         // repetição só reanuncia: não entra no log para não contar duas vezes no relatório
-        await redis.lpush(K.historico, JSON.stringify(chamada));
-        await redis.ltrim(K.historico, 0, 29);
+        const chamada = await registrar('repetir', { ...ultima, repetida: true });
         return res.status(200).json({ ok: true, chamada });
       }
 

@@ -15,6 +15,7 @@ testadas atrapalham atendimento ao público — veja "Antes de mudar qualquer co
 
 ```
 index.html        todas as telas (SPA por hash, sem roteador)
+fontes/           Overpass (licença OFL), servida pelo próprio site
 api/estado.js     fila de senhas, histórico, configuração, relatório
 api/voz.js        geração de áudio (text-to-speech)
 package.json      3 dependências
@@ -27,7 +28,9 @@ das chamadas com o último que anunciou. Toda chamada nova entra numa fila local
 anúncios e é locutada uma por vez — nunca pula uma chamada, mesmo com vários atendentes
 clicando ao mesmo tempo.
 
-A numeração é **atômica no servidor** (`INCR` do Redis). Dois atendentes clicando no mesmo
+A numeração é **atômica no servidor**: `SCRIPT_CHAMADA`, em `api/estado.js`, grava número, id e
+registro numa operação só no Redis. Uma falha no meio não pula senha, e a ordem do histórico é
+sempre a dos ids. Toda chamada nova deve passar por `registrar()`. Dois atendentes clicando no mesmo
 milissegundo recebem números diferentes. Nunca mova essa lógica para o cliente.
 
 ### Chaves do Redis
@@ -51,7 +54,7 @@ milissegundo recebem números diferentes. Nunca mova essa lógica para o cliente
 ### Faixas de senha
 
 As senhas são **físicas** (papel distribuído na recepção), de 1 ao total. Por padrão 1–20
-são prioritárias e o resto comum, mas isso é configurável em Administração e muda as duas
+são prioritárias e o resto comum, mas isso é configurável em Preparar a missão e muda as duas
 faixas de uma vez. `faixas(config)` em `api/estado.js` é a única função que calcula isso —
 nunca repita essa aritmética em outro lugar.
 
@@ -60,7 +63,7 @@ contador no meio geraria números fora do intervalo.
 
 ### Sites do modo atendimento
 
-O atendente **não digita endereços**: escolhe entre os sites cadastrados em Administração
+O atendente **não digita endereços**: escolhe entre os sites cadastrados em Preparar a missão
 (ação `sites`, até 12, só `https://`, protegida por `ADMIN_PIN` se existir). A lista chega no
 `GET /api/estado`, em `config.sites`. O aparelho guarda a última lista recebida
 (`sitesAtendimento`, usada sem conexão) e o último site escolhido (`siteAtendimento`).
@@ -68,10 +71,22 @@ Os endereços são públicos para quem tem o link do sistema.
 
 ### Telas (hash routing)
 
-`#guiche` → `#atendente` · `#trabalho` (modo atendimento) · `#painel` · `#config` · `#admin`
+`#guiche` → `#trabalho` (atender) · `#painel` · `#config` (som, voz e slides) · `#admin` (preparar a missão)
 
-`irPara(t)` alterna classes `.oculto`. Entrar em `atendente` ou `trabalho` sem guichê
-definido redireciona para a escolha de guichê e volta depois (`destinoAposGuiche`).
+`irPara(t)` alterna classes `.oculto`. Entrar em `trabalho` sem guichê
+definido leva à escolha de guichê. `#atendente` é um endereço antigo e abre `trabalho`.
+
+O atendente tem uma tela só: guichê, site da lista (ou "Só chamar senhas") e a barra de chamada.
+Senha específica, intervalo e trocas ficam em `#folhaMais`, um `<dialog>` por cima do site, para
+nada do que foi preenchido se perder. Recados passam por `avisar(texto, cor)`.
+
+### Visual
+
+Direção "Placa": **azul = senha comum, amarelo = prioridade** (classes `.com` e `.pri`). Use essas
+cores só com esse sentido, ou no azul de ação principal. `--ambar`, `--verde` e `--vermelho` são
+cores de texto de aviso. No painel, os tamanhos usam `--u` (1% da largura de uma tela 16:9) e o
+número da senha usa `--n`, escolhido pela quantidade de algarismos: confira 1 a 4 algarismos,
+com e sem guichê, e intervalo.
 
 ## Armadilhas já pagas caro
 
@@ -114,9 +129,17 @@ chamada. Botão de chamada novo precisa entrar nessa lista, ou volta a pular sen
 
 **9. Guichê.** `temGuiche(g)` só aceita dígitos. O valor `'sem'` existe e significa
 atendimento sem guichê numerado — nesse caso a voz fala só o número da senha. Ao mexer em
-exibição ou fala de guichê, cubra os dois casos.
+exibição ou fala de guichê, cubra os dois casos. Vários atendentes podem estar "sem guichê" ao
+mesmo tempo: quem os distingue é `aparelho`, um código aleatório guardado em cada celular.
 
-**10. Cache do navegador no projetor.** Depois de publicar, o painel pode servir a versão
+**10. Som só depois de um toque.** O navegador bloqueia áudio até alguém tocar na página. O
+painel aberto direto pelo link mostra `#avisoSomPainel` até isso acontecer.
+
+**11. O anúncio espera a fala.** `processarFila()` só passa à próxima senha quando a voz termina.
+Por isso `falar()`, `dizer()` e `falarPeloNavegador()` devolvem promessas, e todo trecho novo
+nesse caminho precisa ter prazo: sem prazo, uma voz travada para a fila.
+
+**12. Cache do navegador no projetor.** Depois de publicar, o painel pode servir a versão
 antiga. `Ctrl+Shift+R` resolve. Considere isso antes de concluir que a correção falhou.
 
 ## Convenções
