@@ -15,6 +15,17 @@ node testes/fluxo.mjs
 node testes/api-sites.mjs      # cadastro de sites na API; não precisa do servidor
 ```
 
+Com o `redis-server` instalado (`apt install redis-server` ou `brew install redis`) e depois de
+`npm install`, rode também, um de cada vez:
+
+```bash
+node testes/api-fila.mjs       # numeração, concorrência, falha do banco
+node testes/correcoes.mjs      # queda de rede, voz lenta, som bloqueado, sem guichê
+```
+
+Esses dois usam a API, a biblioteca do Upstash e o Redis de verdade (`servidor-real.mjs`).
+Mexeu em `api/estado.js`? Eles são obrigatórios: o servidor simulado não executa esse arquivo.
+
 Saída esperada: todas as linhas começando com `✓`. Qualquer `✗` interrompe a publicação.
 
 O `servidor-simulado.mjs` substitui a Vercel e o Redis: guarda o estado em memória, serve
@@ -39,8 +50,7 @@ ausência de erros de JavaScript.
 ## O que o teste NÃO cobre (verifique à mão)
 
 - **Voz e som.** Precisam de áudio real. Teste em Som, voz e slides → Testar (som + voz).
-- **Concorrência de verdade.** O servidor simulado é sequencial. A atomicidade da
-  numeração vem do `INCR` do Redis e só se comprova em produção.
+- **O Upstash em si.** `api-fila.mjs` testa a concorrência num Redis local, não no serviço.
 - **Slides em PDF.** Dependem do pdf.js via CDN.
 - **Sites reais.** Alguns recusam abrir dentro do sistema. Use o botão Testar em Preparar a missão.
 - **Projetor.** Tela cheia, zoom e legibilidade à distância.
@@ -48,8 +58,8 @@ ausência de erros de JavaScript.
 ## Testar a API isoladamente
 
 A lógica de `api/estado.js` roda contra um Redis falso em memória, sem rede: substitua o
-`import { Redis }` por um objeto com `get`, `set`, `incr`, `lpush`, `ltrim`, `lrange` e
-`del`, e chame o handler com `{method, body}`. Esse método já pegou bugs reais — faixas de
+`import { Redis }` por um objeto com `get`, `mget`, `set`, `lrange` e `del`, e chame o handler com `{method, body}` (veja `api-sites.mjs`). Chamar senhas usa um script do Redis: para
+isso, use `api-fila.mjs`. Esse método já pegou bugs reais — faixas de
 senha zeradas por engano, numeração duplicada sob concorrência, log apagado pelo reset.
 
 ## Regra

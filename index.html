@@ -181,6 +181,8 @@
 
   #avisoVozPainel{position:absolute;top:10px;left:14px;z-index:9;cursor:pointer;background:#fff1cc;color:#5e3b00;
     border-radius:6px;padding:8px 12px;font-size:.95rem;font-weight:700}
+  #avisoSomPainel{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);z-index:9;
+    background:#fff1cc;color:#5e3b00;border:2px solid #5e3b00;font-size:1.4rem;padding:16px 28px}
   #barraPainel{position:absolute;top:0;left:0;right:0;z-index:10;background:var(--texto);
     display:flex;gap:10px;align-items:center;padding:10px 14px;flex-wrap:wrap;
     transform:translateY(-110%);visibility:hidden;transition:transform .25s,visibility .25s}
@@ -361,6 +363,8 @@
   </div>
 
   <button id="avisoVozPainel" class="oculto" onclick="irPara('config')">Voz da internet fora do ar</button>
+
+  <button id="avisoSomPainel" class="oculto">Som bloqueado pelo navegador. Toque aqui para ativar</button>
 
   <div id="barraPainel">
     <button onclick="telaCheia()">Tela cheia</button>
@@ -618,24 +622,42 @@
 const telas = ['home','guiche','trabalho','painel','config','admin'];
 let guiche = localStorage.getItem('guiche') || '';
 let pinNecessario = false;
+let telaAtual = 'home';
+
+// identifica este aparelho entre os atendentes que trabalham sem guichê numerado
+let aparelho = localStorage.getItem('aparelho');
+if (!aparelho){
+  aparelho = Math.random().toString(36).slice(2, 12);
+  localStorage.setItem('aparelho', aparelho);
+}
 
 function irPara(t){
   if (t === 'atendente') t = 'trabalho';   // links antigos: hoje é uma tela só
+  if (t === 'trabalho' && !guiche){
+    // troca o endereço em vez de empilhar: senão o botão voltar cairia aqui de novo
+    history.replaceState(null, '', '#guiche');
+    t = 'guiche';
+  }
+  telaAtual = t;
   fecharFolha();
-  clearInterval(pollAtend);
+  clearInterval(pollAtend); pollAtend = null;
   telas.forEach(x => document.getElementById('tela' + x[0].toUpperCase() + x.slice(1)).classList.add('oculto'));
   document.getElementById('tela' + t[0].toUpperCase() + t.slice(1)).classList.remove('oculto');
-  location.hash = t === 'home' ? '' : t;
-  if (t === 'trabalho'){
-    if (!guiche){ return irPara('guiche'); }
-    iniciarTrabalho();
-  }
+  if (telaDoEndereco() !== t) location.hash = t === 'home' ? '' : t;
+  if (t === 'trabalho') iniciarTrabalho();
   if (t === 'painel') iniciarPainel();
   // ao ir para configurações o painel continua rodando por trás (não perde as chamadas)
   else if (t !== 'config') pararPainel();
   if (t === 'config') abrirConfig();
   if (t === 'admin') atualizarAdmin();
 }
+
+// o botão voltar do celular muda só o endereço: a tela precisa acompanhar
+const telaDoEndereco = () => location.hash.replace('#', '') || 'home';
+window.addEventListener('hashchange', () => {
+  const t = telaDoEndereco();
+  if (t !== telaAtual && telas.includes(t)) irPara(t);
+});
 
 // valor reservado para atendimento que não é feito em guichê numerado
 const SEM_GUICHE = 'sem';
@@ -684,6 +706,8 @@ async function api(metodo, corpo){
       body: corpo ? JSON.stringify(corpo) : undefined,
       signal: ctrl.signal,
     });
+    // erro do servidor é tratado como falha de conexão: nada foi confirmado
+    if (r.status >= 500) throw new Error('HTTP ' + r.status);
     return await r.json();
   } finally { clearTimeout(timeout); }
 }
@@ -712,6 +736,15 @@ function marcarConexao(ok){
    ATENDENTE
 ================================================================ */
 let pollAtend = null;
+let ultimoEstado = null;   // última resposta do servidor, para conferir antes de chamar
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && pollAtend) atualizarAtendente();
+});
+
+// "sem guichê" vale para vários atendentes: nesse caso quem identifica é o aparelho
+const chamadaMinha = c => String(c.guiche) === String(guiche) &&
+  (temGuiche(guiche) || c.aparelho === aparelho);
 
 // recados do atendimento: na barra e, se estiver aberta, na folha de opções
 let timerAviso = null;
@@ -762,7 +795,8 @@ function iniciarTrabalho(){
   // mantém a barra em dia com a fila, como na tela de atendente
   atualizarAtendente();
   clearInterval(pollAtend);
-  pollAtend = setInterval(atualizarAtendente, 4000);
+  // com o celular bloqueado ou em outra aba não há o que atualizar
+  pollAtend = setInterval(() => { if (!document.hidden) atualizarAtendente(); }, 4000);
 }
 
 function receberSites(lista){
@@ -927,6 +961,7 @@ function travarBotoes(travado){
 async function atualizarAtendente(){
   try{
     const e = await api('GET');
+    ultimoEstado = e;
     pinNecessario = e.pinNecessario;
     marcarConexao(true);
     receberSites(e.config && e.config.sites);
@@ -944,7 +979,7 @@ async function atualizarAtendente(){
       document.getElementById('barraPri').disabled = restPri <= 0;
       document.getElementById('barraCom').disabled = restCom <= 0;
       // durante a trava a barra já mostra a senha recém-chamada: uma leitura atrasada não a desfaz
-      pintarSenhaBarra((e.historico || []).find(c => String(c.guiche) === String(guiche) && !c.intervalo));
+      pintarSenhaBarra((e.historico || []).find(c => chamadaMinha(c) && !c.intervalo));
     }
 
     // andamento geral
@@ -960,7 +995,7 @@ async function chamar(tipo){
   travarBotoes(true);
   avisar('');
   try{
-    const r = await api('POST', { acao: 'chamar', tipo, guiche });
+    const r = await api('POST', { acao: 'chamar', tipo, guiche, aparelho });
     if (r.esgotado){
       avisar(tipo === 'prioridade' ? 'Todas as senhas prioritárias já foram chamadas.' : 'Todas as senhas já foram chamadas.');
     } else if (r.chamada){
@@ -982,9 +1017,17 @@ async function chamarEspecifica(){
   avisar('');
   if (!senha){ avisar('Digite o número da senha.'); return; }
   const mover = document.getElementById('chkMover').checked;
+  if (mover && ultimoEstado){
+    const L = ultimoEstado.limites;
+    const atual = senha <= L.maxPrioridade ? ultimoEstado.prioridade : ultimoEstado.comum;
+    if (senha < atual && !confirm(
+      `A fila está na ${atual}. Voltar para a ${senha}?\n\n` +
+      `As senhas depois da ${senha} serão chamadas de novo.\n\n` +
+      'Para só rechamar esta senha, cancele e desmarque "Continuar a fila a partir dela".')) return;
+  }
   travarBotoes(true);
   try{
-    const r = await api('POST', { acao: 'especifica', senha, guiche, mover });
+    const r = await api('POST', { acao: 'especifica', senha, guiche, aparelho, mover });
     if (r.erro || r.ok === false) avisar(r.erro || 'Não foi possível chamar.');
     else {
       campo.value = '';
@@ -1023,7 +1066,7 @@ async function chamarIntervalo(){
   const msg = document.getElementById('intMsg').value.trim();
   travarBotoes(true);
   try{
-    const r = await api('POST', { acao: 'intervalo', de, ate, guiche, msg });
+    const r = await api('POST', { acao: 'intervalo', de, ate, guiche, aparelho, msg });
     if (r.erro || r.ok === false) avisar(r.erro || 'Intervalo inválido.');
     else {
       document.getElementById('intDe').value = '';
@@ -1040,7 +1083,7 @@ async function repetir(){
   avisar('');
   travarBotoes(true);
   try{
-    const r = await api('POST', { acao: 'repetir', guiche });
+    const r = await api('POST', { acao: 'repetir', guiche, aparelho });
     if (r.erro || r.ok === false) avisar(r.erro || 'Nada para repetir.');
     else {
       // a API repete a última chamada deste guichê, que pode ter sido um intervalo
@@ -1057,8 +1100,23 @@ async function repetir(){
 let pollPainel = null, ultimoId = null, filaAnuncios = [], anunciando = false;
 let slides = [], idxSlide = 0, timerSlides = null, slidesAtivos = false;
 let ctxAudio = null;
+let turnoPainel = 0;    // muda ao abrir ou fechar o painel; anúncio de um turno anterior se encerra
 let wakeLock = null;
 let zoomRemoto = 100;   // último zoom recebido do servidor
+
+/* ---- O navegador só libera áudio depois de um toque na página ----
+   Aberto direto pelo link, ou após reiniciar o computador, o painel ficaria mudo. */
+function conferirSom(){
+  if (!ctxAudio) ctxAudio = new (window.AudioContext || window.webkitAudioContext)();
+  ctxAudio.onstatechange = pintarAvisoSom;
+  pintarAvisoSom();
+}
+function pintarAvisoSom(){
+  document.getElementById('avisoSomPainel').classList.toggle('oculto', ctxAudio.state === 'running');
+}
+document.getElementById('telaPainel').addEventListener('click', () => {
+  if (ctxAudio && ctxAudio.state !== 'running') ctxAudio.resume().then(pintarAvisoSom).catch(() => {});
+});
 
 /* ---- Mantém a tela acesa enquanto o painel está aberto ---- */
 async function pedirWakeLock(){
@@ -1129,11 +1187,14 @@ async function abrirConfig(){
 function iniciarPainel(){
   if (pollPainel) return;   // já estava rodando (ex.: voltando das configurações)
   clearInterval(pollPainel);
+  turnoPainel++;
   ultimoId = null; filaAnuncios = []; anunciando = false;
+  document.getElementById('overlayChamada').classList.add('oculto');
   cicloPainel();
   pollPainel = setInterval(cicloPainel, 2500);
   pedirWakeLock();
   ligarKeepAlive();   // mantém a caixa Bluetooth acordada durante todo o expediente
+  conferirSom();
 
   // restaura preferências salvas deste computador
   document.getElementById('chkAuto').checked = localStorage.getItem('slidesAuto') === '1';
@@ -1148,6 +1209,7 @@ function iniciarPainel(){
   else if (!slidesAtivos && localStorage.getItem('slidesAuto') === '1') alternarSlides();
 }
 function pararPainel(){
+  turnoPainel++; filaAnuncios = [];
   clearInterval(pollPainel); pollPainel = null;
   clearInterval(timerSlides); timerSlides = null; slidesAtivos = false;
   const b = document.getElementById('btnSlides'); if (b) b.textContent = 'Iniciar slides';
@@ -1236,9 +1298,10 @@ function tamanhoNumero(algarismos, comGuiche){
   return comGuiche ? (algarismos > 3 ? 26 : 34.4) : (algarismos > 3 ? 38 : 40);
 }
 
-function processarFila(){
+async function processarFila(){
   if (anunciando || filaAnuncios.length === 0) return;
   anunciando = true;
+  const turno = turnoPainel;
   const c = filaAnuncios.shift();
 
   const tela = document.getElementById('overlayChamada');
@@ -1273,14 +1336,19 @@ function processarFila(){
   }
   document.getElementById('overlayChamada').classList.remove('oculto');
 
+  // a senha fica na tela até a fala terminar: sem isso, uma voz lenta sairia
+  // com a senha seguinte já no projetor
+  const minimo = pausa(duracao);
   tocarSom();
-  setTimeout(() => falar(c), 700 + esperaBluetooth());
+  await pausa(700 + esperaBluetooth());
+  if (turno !== turnoPainel) return;
+  await Promise.race([falar(c), pausa(25000)]);   // nada trava a fila
+  await minimo;
+  if (turno !== turnoPainel) return;
 
-  setTimeout(() => {
-    document.getElementById('overlayChamada').classList.add('oculto');
-    anunciando = false;
-    processarFila(); // próxima da fila, se houver — nenhuma chamada é pulada
-  }, duracao);
+  document.getElementById('overlayChamada').classList.add('oculto');
+  anunciando = false;
+  processarFila(); // próxima da fila, se houver — nenhuma chamada é pulada
 }
 
 function vozEscolhida(){
@@ -1376,8 +1444,9 @@ function desligarKeepAlive(){
 
 // pequeno silêncio antes de qualquer áudio, para dar tempo de a caixa engatar
 function esperaBluetooth(){
-  const ms = Number(localStorage.getItem('atrasoBt'));
-  return Number.isFinite(ms) ? ms : 400;
+  const salvo = localStorage.getItem('atrasoBt');
+  const ms = Number(salvo);
+  return salvo !== null && Number.isFinite(ms) ? ms : 400;   // Number(null) seria 0
 }
 function pausa(ms){ return new Promise(r => setTimeout(r, ms)); }
 
@@ -1397,28 +1466,34 @@ function urlVoz(texto){
          `&vel=${vel}&tom=${tom}`;
 }
 
-async function falarPelaInternet(partes){
+// baixa um trecho, ou reaproveita o que já foi baixado; desiste depois do limite
+async function baixarVoz(texto, limite){
+  const chave = texto + '|' + vozInternetId() + '|' + velocidadeVoz() + '|' + tomVoz();
+  if (cacheVoz.has(chave)) return cacheVoz.get(chave);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), limite);
+  try{
+    const r = await fetch(urlVoz(texto), { signal: ctrl.signal });
+    if (!r.ok){
+      let det = 'serviço indisponível';
+      try{ const j = await r.json(); if (j.erro) det = j.erro; }catch(e2){}
+      throw new Error(det);
+    }
+    const blob = await r.blob();
+    if (!blob.size) throw new Error('áudio vazio');
+    if (cacheVoz.size > 300) cacheVoz.clear();
+    const url = URL.createObjectURL(blob);
+    cacheVoz.set(chave, url);
+    return url;
+  }catch(e){
+    throw ctrl.signal.aborted ? new Error('o serviço demorou demais para responder') : e;
+  }finally{ clearTimeout(timer); }
+}
+
+async function falarPelaInternet(partes, limite = 20000){
   const lista = Array.isArray(partes) ? partes : [partes];
   // baixa (ou reaproveita) cada trecho antes de tocar, para não haver corte no meio
-  const urls = [];
-  for (const texto of lista){
-    const chave = texto + '|' + vozInternetId() + '|' + velocidadeVoz() + '|' + tomVoz();
-    let url = cacheVoz.get(chave);
-    if (!url){
-      const r = await fetch(urlVoz(texto));
-      if (!r.ok){
-        let det = 'serviço indisponível';
-        try{ const j = await r.json(); if (j.erro) det = j.erro; }catch(e2){}
-        throw new Error(det);
-      }
-      const blob = await r.blob();
-      if (!blob.size) throw new Error('áudio vazio');
-      url = URL.createObjectURL(blob);
-      if (cacheVoz.size > 300) cacheVoz.clear();
-      cacheVoz.set(chave, url);
-    }
-    urls.push(url);
-  }
+  const urls = await Promise.all(lista.map(t => baixarVoz(t, limite)));
   // toca em sequência: "Senha 42." → "Guichê 3."
   ligarKeepAlive();                 // garante o canal aberto
   for (let i = 0; i < urls.length; i++){
@@ -1433,32 +1508,36 @@ async function falarPelaInternet(partes){
   }
 }
 
-function falarPeloNavegador(partes){
+// termina quando a fala acaba; o prazo cobre navegadores que não avisam o fim
+async function falarPeloNavegador(partes){
   if (!('speechSynthesis' in window)) return;
   const texto = Array.isArray(partes) ? partes.join(' ') : partes;
   ligarKeepAlive();
-  setTimeout(() => {
-    const u = new SpeechSynthesisUtterance(texto);
-    u.lang = 'pt-BR'; u.rate = velocidadeVoz(); u.pitch = tomVoz();
-    const voz = vozEscolhida();
-    if (voz) u.voice = voz;
-    speechSynthesis.cancel();
-    speechSynthesis.speak(u);
-  }, esperaBluetooth());
+  await pausa(esperaBluetooth());
+  const u = new SpeechSynthesisUtterance(texto);
+  u.lang = 'pt-BR'; u.rate = velocidadeVoz(); u.pitch = tomVoz(); u.volume = volumeSom();
+  const voz = vozEscolhida();
+  if (voz) u.voice = voz;
+  const fim = new Promise(res => { u.onend = u.onerror = res; });
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+  await Promise.race([fim, pausa(2000 + texto.length * 90)]);
 }
 
 async function dizer(partes){
   if (vozInternetAtiva()){
     try{
-      await falarPelaInternet(partes);
+      // num anúncio não dá para esperar muito; menos ainda se o serviço já vinha falhando
+      await falarPelaInternet(partes, estadoVoz.fonte === 'reserva' ? 2500 : 6000);
       if (estadoVoz.fonte !== 'ok') marcarFonteVoz('ok');   // voltou sozinha
       return;
     }catch(e){
+      if (e.name === 'NotAllowedError') return;             // som bloqueado: o painel já avisa
       marcarFonteVoz('reserva', String(e.message || e));    // caiu para a voz local
       agendarReconexao();
     }
   }
-  falarPeloNavegador(partes);
+  await falarPeloNavegador(partes);
 }
 
 /* Enquanto estiver fora do ar, tenta reconectar em segundo plano a cada minuto */
@@ -1549,17 +1628,18 @@ async function reconectarVoz(silencioso){
   return voltou;
 }
 
-function falar(c){
+// devolve a promessa da fala, para a fila de anúncios saber quando ela terminou
+async function falar(c){
   if (!document.getElementById('chkVoz').checked) return;
   if (c.intervalo){
-    dizer(`Atenção: senhas ${c.de} a ${c.ate}. ${c.msg || 'Dirijam-se à sala de atendimento.'}`);
+    await dizer(`Atenção: senhas ${c.de} a ${c.ate}. ${c.msg || 'Dirijam-se à sala de atendimento.'}`);
     return;
   }
   const pri = c.tipo === 'prioridade';
   // duas partes: cada trecho fica em cache separado e serve para qualquer combinação
   const partes = [`Senha ${pri ? 'prioritária ' : ''}${c.senha}.`];
   if (temGuiche(c.guiche)) partes.push(`Guichê ${numGuiche(c.guiche)}.`);   // sem guichê: fala só o número
-  dizer(partes);
+  await dizer(partes);
 }
 
 /* ---- Sons (WebAudio, sem arquivos externos) ---- */
@@ -1643,8 +1723,11 @@ function volumeSom(){
 }
 
 /* Baixa antecipadamente os áudios das próximas senhas, para o anúncio sair sem espera */
+let preparandoVozes = false, prepararSoApos = 0;
 async function prepararVozes(estado){
   if (!vozInternetAtiva() || !estado || !estado.limites) return;
+  // o painel chama isto a cada ciclo: uma rodada por vez, e uma pausa se o serviço falhar
+  if (preparandoVozes || Date.now() < prepararSoApos) return;
   const L = estado.limites;
   const alvos = [];
   // as próximas cinco de cada fila
@@ -1657,16 +1740,11 @@ async function prepararVozes(estado){
   // os guichês são poucos e servem para qualquer senha: valem o pré-carregamento
   for (let g = 1; g <= 20; g++) alvos.push(`Guichê ${g}.`);
 
-  for (const t of alvos){
-    const chave = t + '|' + vozInternetId() + '|' + velocidadeVoz() + '|' + tomVoz();
-    if (cacheVoz.has(chave)) continue;
-    try{
-      const r = await fetch(urlVoz(t));
-      if (!r.ok) return;                    // serviço fora: para de tentar
-      const blob = await r.blob();
-      cacheVoz.set(chave, URL.createObjectURL(blob));
-    }catch(e){ return; }
-  }
+  preparandoVozes = true;
+  try{
+    for (const t of alvos) await baixarVoz(t, 20000);
+  }catch(e){ prepararSoApos = Date.now() + 60000; }
+  finally{ preparandoVozes = false; }
 }
 
 /* ---- Escolha da fonte de voz ---- */
@@ -2176,15 +2254,20 @@ async function carregarRelatorio(){
 
     const porGuiche = {};
     let pri = 0, com = 0;
-    let menor = Infinity, maior = 0;
+    const dias = {};
     for (const c of logCache){
       porGuiche[c.guiche] = (porGuiche[c.guiche] || 0) + 1;
       if (c.tipo === 'prioridade') pri++; else com++;
-      if (c.ts < menor) menor = c.ts;
-      if (c.ts > maior) maior = c.ts;
+      const d = dias[new Date(c.ts).toDateString()] ??= { ini: c.ts, fim: c.ts, n: 0 };
+      d.ini = Math.min(d.ini, c.ts); d.fim = Math.max(d.fim, c.ts); d.n++;
     }
-    const horas = (maior - menor) / 3600000;
-    const ritmo = horas > 0.05 ? (logCache.length / horas).toFixed(1) : '—';
+    // soma só o período trabalhado de cada dia: a noite entre dois dias não conta
+    let horas = 0, contadas = 0;
+    for (const d of Object.values(dias)){
+      const h = (d.fim - d.ini) / 3600000;
+      if (h > 0.05){ horas += h; contadas += d.n; }
+    }
+    const ritmo = horas ? (contadas / horas).toFixed(1).replace('.', ',') : '—';
     const guiches = Object.entries(porGuiche)
       .sort((a,b) => b[1] - a[1])
       .map(([g,n]) => `${temGuiche(g) ? 'guichê ' + g : 'sem guichê'}: ${n}`).join(' · ');
@@ -2301,7 +2384,7 @@ async function resetar(){
 
 /* ---- Rota inicial por hash ---- */
 (function(){
-  const h = location.hash.replace('#','');
+  const h = telaDoEndereco();
   if (h === 'atendente' || telas.includes(h)) irPara(h);
 })();
 if ('speechSynthesis' in window) speechSynthesis.getVoices();

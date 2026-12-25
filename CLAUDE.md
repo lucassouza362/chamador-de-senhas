@@ -28,7 +28,9 @@ das chamadas com o último que anunciou. Toda chamada nova entra numa fila local
 anúncios e é locutada uma por vez — nunca pula uma chamada, mesmo com vários atendentes
 clicando ao mesmo tempo.
 
-A numeração é **atômica no servidor** (`INCR` do Redis). Dois atendentes clicando no mesmo
+A numeração é **atômica no servidor**: `SCRIPT_CHAMADA`, em `api/estado.js`, grava número, id e
+registro numa operação só no Redis. Uma falha no meio não pula senha, e a ordem do histórico é
+sempre a dos ids. Toda chamada nova deve passar por `registrar()`. Dois atendentes clicando no mesmo
 milissegundo recebem números diferentes. Nunca mova essa lógica para o cliente.
 
 ### Chaves do Redis
@@ -127,9 +129,17 @@ chamada. Botão de chamada novo precisa entrar nessa lista, ou volta a pular sen
 
 **9. Guichê.** `temGuiche(g)` só aceita dígitos. O valor `'sem'` existe e significa
 atendimento sem guichê numerado — nesse caso a voz fala só o número da senha. Ao mexer em
-exibição ou fala de guichê, cubra os dois casos.
+exibição ou fala de guichê, cubra os dois casos. Vários atendentes podem estar "sem guichê" ao
+mesmo tempo: quem os distingue é `aparelho`, um código aleatório guardado em cada celular.
 
-**10. Cache do navegador no projetor.** Depois de publicar, o painel pode servir a versão
+**10. Som só depois de um toque.** O navegador bloqueia áudio até alguém tocar na página. O
+painel aberto direto pelo link mostra `#avisoSomPainel` até isso acontecer.
+
+**11. O anúncio espera a fala.** `processarFila()` só passa à próxima senha quando a voz termina.
+Por isso `falar()`, `dizer()` e `falarPeloNavegador()` devolvem promessas, e todo trecho novo
+nesse caminho precisa ter prazo: sem prazo, uma voz travada para a fila.
+
+**12. Cache do navegador no projetor.** Depois de publicar, o painel pode servir a versão
 antiga. `Ctrl+Shift+R` resolve. Considere isso antes de concluir que a correção falhou.
 
 ## Convenções
