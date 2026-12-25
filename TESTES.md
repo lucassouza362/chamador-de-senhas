@@ -40,7 +40,7 @@ CHROMIUM_PATH=/caminho/para/chromium node testes/fluxo.mjs
 
 ## O que o teste cobre
 
-Cadastro e teste dos sites em Preparar a missão · escolha e troca de site pelo atendente ·
+Cadastro e teste dos sites em Preparar a missão · escolha e troca de site pelo atendente · alternância com e sem formulário ·
 escolha de guichê · numeração correta da primeira senha · formulário embutido no modo
 atendimento · barra de chamada dentro da área visível · formulário preservado ao chamar ·
 opções sem sair do site · trava contra toque duplo · barra recolhível · barra visível com o teclado aberto · anúncios no projetor (com e sem guichê, intervalo) ·

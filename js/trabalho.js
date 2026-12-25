@@ -9,8 +9,8 @@
 let sites = null;            // null = o servidor ainda não respondeu
 let siteAberto = null;       // site carregado no iframe
 let escolhendo = false;      // o atendente pediu para trocar
-const SEM_SITE = 'nenhum';   // valor guardado quando o atendente prefere só chamar
-let semSite = localStorage.getItem('siteAtendimento') === SEM_SITE;
+// 'nenhum' é como a versão anterior guardava a preferência por só chamar
+let semSite = localStorage.getItem('semFormulario') === '1' || localStorage.getItem('siteAtendimento') === 'nenhum';
 localStorage.removeItem('urlFormulario');   // versão antiga: endereço digitado no aparelho
 
 function iniciarTrabalho(){
@@ -54,6 +54,9 @@ function pintarTrabalho(){
   const nadaCadastrado = Boolean(sites) && !sites.length && !siteAberto;
   const soChamar = !escolhendo && (semSite || nadaCadastrado);
   const mostra = (id, sim) => document.getElementById(id).classList.toggle('oculto', !sim);
+  mostra('alternaForm', !nadaCadastrado);       // sem site cadastrado não há o que alternar
+  document.getElementById('btnComForm').setAttribute('aria-pressed', !soChamar);
+  document.getElementById('btnSemForm').setAttribute('aria-pressed', soChamar);
   mostra('soChamar', soChamar);
   mostra('escolhaSite', !soChamar && (escolhendo || !siteAberto));
   mostra('btnVoltarSite', escolhendo && (siteAberto || semSite));
@@ -86,6 +89,7 @@ function pintarTrabalho(){
 function abrirSite(s){
   escolhendo = false;
   semSite = false;
+  localStorage.removeItem('semFormulario');
   localStorage.setItem('siteAtendimento', s.url);
   if (!siteAberto || siteAberto.url !== s.url){     // tocar no site já aberto só volta a ele
     siteAberto = s;
@@ -100,11 +104,19 @@ function mostrarEscolha(sim){
   pintarTrabalho();
 }
 
+// volta ao site que estava aberto; se não houver, ao último usado neste aparelho ou à escolha
+function comFormulario(){
+  escolhendo = false;
+  semSite = false;
+  localStorage.removeItem('semFormulario');
+  pintarTrabalho();
+}
+
 // não descarrega o site aberto: voltar a ele traz o que já estava preenchido
 function soChamarSenhas(){
   escolhendo = false;
   semSite = true;
-  localStorage.setItem('siteAtendimento', SEM_SITE);
+  localStorage.setItem('semFormulario', '1');     // o último site continua guardado à parte
   pintarTrabalho();
 }
 

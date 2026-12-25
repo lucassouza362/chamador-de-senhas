@@ -47,7 +47,16 @@ h1{font-size:1.9rem;line-height:1.15;font-weight:900;letter-spacing:-.01em}
 #telaTrabalho{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg)}
 #topoTrabalho{flex-shrink:0;min-height:52px;background:var(--texto);color:#fff;padding:0 16px;
   display:flex;align-items:center;justify-content:space-between;gap:12px}
-#nomeSite{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#alternaForm{flex-shrink:0;display:flex;border-radius:8px;box-shadow:inset 0 0 0 1.5px #8fa3c4}
+#alternaForm button{background:none;color:#fff;padding:2px 9px 0;font-size:.9rem;white-space:nowrap}
+#alternaForm button[aria-pressed=true]{background:#fff;color:var(--texto)}
+#alternaForm button:focus-visible{outline-color:var(--amarelo)}
+/* no celular não cabem os dois: o formulário aberto já diz qual é o site */
+@media (max-width:640px){
+  #topoTrabalho{padding:0 10px;gap:8px}
+  #alternaForm:not(.oculto) + #nomeSite{display:none}
+}
+#nomeSite{flex:1;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #rotGuiche{white-space:nowrap}
 #areaForm{flex:1;min-height:0;position:relative;background:#fff}
 #frameForm{width:100%;height:100%;border:0;display:block;background:#fff}

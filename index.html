@@ -48,7 +48,13 @@
 
 <!-- ===================== ATENDER (site + chamada) ===================== -->
 <div id="telaTrabalho" class="oculto">
-  <div id="topoTrabalho"><span id="nomeSite">Atendimento</span><span id="rotGuiche"></span></div>
+  <div id="topoTrabalho">
+    <div id="alternaForm" role="group" aria-label="Formulário">
+      <button id="btnComForm" onclick="comFormulario()">Com formulário</button>
+      <button id="btnSemForm" onclick="soChamarSenhas()">Sem formulário</button>
+    </div>
+    <span id="nomeSite">Atendimento</span><span id="rotGuiche"></span>
+  </div>
   <div class="avisoOffline oculto">Sem conexão. As chamadas não estão sendo registradas.</div>
 
   <div id="areaForm">
@@ -68,7 +74,7 @@
       <p class="dica" id="dicaSites"></p>
       <div id="listaSites"></div>
       <button class="linkVoltar oculto" id="btnVoltarSite" onclick="mostrarEscolha(false)">Voltar sem trocar</button>
-      <button class="vazado" id="btnSoChamar" onclick="soChamarSenhas()">Só chamar senhas, sem site</button>
+      <button class="vazado" id="btnSoChamar" onclick="soChamarSenhas()">Só chamar senhas, sem formulário</button>
     </div></div>
 
     <!-- dica discreta caso o site recuse ser embutido -->
