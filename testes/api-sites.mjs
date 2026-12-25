@@ -10,6 +10,7 @@ const fonte = fs.readFileSync(path.resolve(import.meta.dirname, '../api/estado.j
 const falso = `class Redis {
   d = {};
   async get(k){ return this.d[k] ?? null; }
+  async mget(...ks){ return ks.map(k => this.d[k] ?? null); }
   async set(k, v, o){ if (o && o.nx && k in this.d) return null; this.d[k] = v; return 'OK'; }
   async incr(k){ return this.d[k] = (Number(this.d[k]) || 0) + 1; }
   async lpush(k, v){ (this.d[k] ??= []).unshift(v); }
